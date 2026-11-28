@@ -44,20 +44,35 @@ def upstream_conformance():
 
 def main():
     total = 0
+    # Per-case resource override; the default resource is core.ftl —
+    # mirrors the SSOT vector generator (tools/gen_vectors.rb).
     resources = {
-        "unknown-message": "testsuite/semantics/resources/core.ftl",
-        "cycle-a": "testsuite/semantics/resources/cycle.ftl",
-        "cycle-b": "testsuite/semantics/resources/cycle.ftl",
-        "too-deep": "testsuite/semantics/resources/depth.ftl",
-        "select-without-default": "testsuite/semantics/resources/select-no-default.ftl",
+        "term-param": "features.ftl",
+        "msg-attr-ref": "features.ftl",
+        "term-attr-ref": "features.ftl",
+        "attr-selector": "features.ftl",
+        "missing-attr-ref": "features.ftl",
+        "func-unknown": "features.ftl",
+        "func-missing-var": "features.ftl",
+        "unicode-U-escape": "features.ftl",
+        "unicode-u-escape": "features.ftl",
+        "deep-chain": "depth.ftl",
+        "unknown-message": "core.ftl",
+        "cycle-a": "cycle.ftl",
+        "cycle-b": "cycle.ftl",
+        "self-cycle": "features.ftl",
+        "select-without-default": "select-no-default.ftl",
     }
+
+    def resource_for(case_id):
+        name = resources.get(case_id, "core.ftl")
+        return f"testsuite/semantics/resources/{name}"
+
     for name in ("core", "errors"):
         spec = json.loads((ROOT / "testsuite" / "semantics" / "expected" / f"{name}.json")
                           .read_text(encoding="utf-8"))
         for case_id, expected in spec.items():
-            res = ("testsuite/semantics/resources/core.ftl" if name == "core"
-                   else resources[case_id])
-            run_case(res, case_id, expected)
+            run_case(resource_for(case_id), case_id, expected)
             total += 1
     print(f"python parity: {total} cases green")
     upstream_conformance()

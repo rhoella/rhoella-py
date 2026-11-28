@@ -1,43 +1,54 @@
 """rhoella: minimal Fluent (FTL) engine for Metanorma (Python port).
 
 Conformance contract: testsuite/ in the repository root — the Ruby
-reference (reference/ruby/fluent_min.rb) is the arbiter that generated
+reference (reference/ruby/rhoella.rb) is the arbiter that generated
 the expected resolutions and the upstream classification manifest.
 
 Supported syntax (the Fluent subset Metanorma needs):
 * messages ``id = pattern`` (ids ``[A-Za-z][A-Za-z0-9_-]*``, terms with
-  a leading ``-``)
+  a leading ``-``) and message attributes ``.attr = pattern`` on
+  indented lines inside the block
 * multiline patterns: continuation lines indented relative to the id
   line; the common indent is stripped and lines join with ``\\n`` — and
   while the pattern has unbalanced braces, any line at all continues
   the block (a placeable stays open across unindented lines)
-* placeables: ``{ $var }``, message references ``{ id }`` / ``{ -term }``,
-  string literals ``{"text"}`` (with ``\\uXXXX``, ``\\"`` and ``\\\\``
-  escapes), number literals ``{1.5}``, and selectors
-  ``{ $var -> [key] pattern ... *[other] pattern }`` with exact string
-  matching and a mandatory default arm. Placeable interiors skip
-  newlines: a placeable may span lines.
-* escapes in text: ``\\{``, ``\\}`` and ``\\\\``
+* placeables per the Fluent grammar: ``{ $var }`` (variables are never
+  callable), message references ``{ id }``, member references
+  ``{ id.attr }``, term references ``{ -term }`` and
+  ``{ -term(key: $v) }``, term member references ``{ -term.attr }``,
+  function references ``{ FN(args) }`` (the callee must be uppercase
+  and must carry parentheses — any other callee-with-parens shape is
+  junk), string literals ``{"text"}``, number literals ``{1.5}``, and
+  selectors over any of these expressions with exact string matching
+  and a mandatory default arm. Placeable interiors skip newlines: a
+  placeable may span lines.
+* escapes in string literals: ``\\"``, ``\\\\``, ``\\uXXXX`` (four hex
+  digits) and ``\\UXXXXXX`` (six hex digits); text has no escape
+  sequences — a backslash is a literal character
 
-Parser v2 semantics (spec-shaped line machine with junk recovery):
-line terminators are CR, LF and CRLF. A message block ends at a
+Parser v3 semantics (spec-shaped line machine with junk recovery):
+line terminators are CR, LF and CRLF. A message block is its id line
+plus the lines that follow it: indented lines, blank lines and — while
+the pattern has unbalanced braces — any line at all. An indented
+``.attr =`` line opens an attribute section. The block ends at a
 comment or an id line; an unindented, brace-balanced line ends the
-block and is junk outside any message; junk is consumed silently and
-parsing continues. Entries whose joined pattern fails to parse are
+block and is junk outside any message. Junk is consumed silently and
+parsing continues; entries whose joined pattern fails to parse are
 dropped. String literals decode as UTF-16 code units — a surrogate
 pair may straddle two adjacent string literals, and lone surrogates
 decode to U+FFFD.
 
-Fluent semantics preserved: a missing variable renders as its own
-literal ``{ name }``; references resolve with the same variable bag;
-resolution depth is bounded and cycles raise.
+Fluent semantics preserved: a missing variable renders as ``{ $name }``
+(soft fallback); a reference to an unknown message or attribute
+renders as its own literal ``{ id }`` / ``{ id.attr }``; unknown
+functions render as ``{ FN(...) }`` with their arguments un-evaluated;
+term parameters bind as variables inside the term; resolution follows
+reference chains with cycle detection instead of a depth cap.
 """
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
-
-MAX_DEPTH = 5
+from dataclasses import dataclass, field
 
 
 class Error(Exception):
@@ -56,15 +67,26 @@ class ResolutionError(Error):
 class Message:
     id: str
     pattern: list
+    attributes: dict = field(default_factory=dict)
 
 
-# AST elements: ("text", str) | ("var", str) | ("ref", str) |
-# ("select", var_name, [(key, pattern)], default_pattern)
+# AST elements:
+# ("text", str) | ("units", [int]) | ("var", name) |
+# ("message_ref", id) | ("message_attr", id, attr) |
+# ("term_ref", id, args) | ("term_attr", id, attr) |
+# ("func_ref", name, args) |
+# ("select", selector_element, [(key, pattern)], default_pattern)
+# with args = {"named": {name: element}, "positional": [element]}.
 ID_LINE = re.compile(r"\A(-?[A-Za-z][A-Za-z0-9_-]*)[ \t]*=[ \t]?(.*)\Z")
-COMMENT = re.compile(r"\A(#|##|###)")
+ATTR_LINE = re.compile(r"\A\.([A-Za-z][A-Za-z0-9_-]*)[ \t]*=[ \t]?(.*)\Z")
+COMMENT = re.compile(r"\A#{1,3}")
+UPPERCASE = re.compile(r"[A-Z][A-Z0-9_-]*\Z")
 IDENT = re.compile(r"[A-Za-z-][A-Za-z0-9_-]*")
-NUMBER = re.compile(r"(-?[0-9]+(?:\.[0-9]+)?)[ \t\n]*\}")
+NAMED_ARG = re.compile(r"([A-Za-z][A-Za-z0-9_-]*)[ \t]*:[ \t]*")
+NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+NUMBER_CLOSE = re.compile(r"(-?[0-9]+(?:\.[0-9]+)?)[ \t\n]*\}")
 HEX4 = re.compile(r"[0-9A-Fa-f]{4}\Z")
+HEX6 = re.compile(r"[0-9A-Fa-f]{6}\Z")
 BLANK_CHARS = " \t\n\x0b\x0c\r\x00"
 
 
@@ -90,10 +112,9 @@ def _parse_elements(raw: str, pos: int, stop: str | None):
                 buffer = []
             element, pos = _parse_placeable(raw, pos + 1, stop)
             elements.append(element)
-        elif char == "\\" and pos + 1 < len(raw) and raw[pos + 1] in "{}\\":
-            buffer.append(raw[pos + 1])
-            pos += 2
         else:
+            # Text carries no escape sequences: a backslash is a
+            # literal character.
             buffer.append(char)
             pos += 1
     if buffer:
@@ -103,21 +124,27 @@ def _parse_elements(raw: str, pos: int, stop: str | None):
 
 def _merge_adjacent_text(elements):
     """Adjacent literal text — including two adjacent string literals
-    each carrying half of a UTF-16 surrogate pair — concatenates."""
+    each carrying half of a UTF-16 surrogate pair — concatenates.
+    Code units accumulate across the run and decode once at the
+    boundary, so the straddling pair recombines."""
     merged: list = []
-    run: list[str] = []
+    units: list[int] | None = None
     for element in elements:
         if element[0] == "text":
-            run.append(element[1])
+            if units is None:
+                units = []
+            units.extend(ord(c) for c in element[1])
         elif element[0] == "units":
-            run.append(_decode_units(element[1]))
+            if units is None:
+                units = []
+            units.extend(element[1])
         else:
-            if run:
-                merged.append(("text", "".join(run)))
-                run = []
+            if units is not None:
+                merged.append(("text", _decode_units(units)))
+                units = None
             merged.append(element)
-    if run:
-        merged.append(("text", "".join(run)))
+    if units is not None:
+        merged.append(("text", _decode_units(units)))
     return merged
 
 
@@ -149,9 +176,9 @@ def _skip_placeable_spaces(raw, pos):
 def _parse_placeable(raw: str, pos: int, stop: str | None):
     pos = _skip_placeable_spaces(raw, pos)
     if pos < len(raw) and raw[pos] == '"':
-        return _parse_string_literal(raw, pos)
+        return _parse_string_literal(raw, pos, skip_close=False)
     if pos < len(raw) and raw[pos] in "0123456789-":
-        number = NUMBER.match(raw, pos)
+        number = NUMBER_CLOSE.match(raw, pos)
         if number:
             return ("text", number.group(1)), number.end()
     if pos < len(raw) and raw[pos] == "$":
@@ -162,26 +189,132 @@ def _parse_placeable(raw: str, pos: int, stop: str | None):
         name = match.group(0)
         pos = _skip_placeable_spaces(raw, match.end())
         if raw[pos:pos + 2] == "->":
-            (variants, default), pos = _parse_select(raw, pos + 2)
-            return ("select", name, variants, default), pos
+            return _parse_select(raw, pos + 2, ("var", name), stop)
         if pos >= len(raw) or raw[pos] != "}":
             raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
         return ("var", name), pos + 1
     match = IDENT.match(raw, pos)
     if match:
-        name = match.group(0)
-        pos = _skip_placeable_spaces(raw, match.end())
-        if pos >= len(raw) or raw[pos] != "}":
-            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
-        return ("ref", name), pos + 1
+        return _parse_reference(raw, match.end(), match.group(0), stop)
     raise ParseError(f"unsupported placeable near {raw[pos:pos + 12]!r}")
 
 
-def _parse_string_literal(raw: str, pos: int):
+def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
+    """Reference expressions: message ``{ id }``, member ``{ id.attr }``,
+    term ``{ -term }`` / ``{ -term.attr }`` (attributes only as
+    selectors), functions ``{ FN(...) }`` (uppercase callee; any other
+    callee-with-parens shape is junk per the grammar), with optional
+    call arguments on terms and functions."""
+    attribute = None
+    if pos < len(raw) and raw[pos] == ".":
+        pos += 1
+        match = IDENT.match(raw, pos)
+        if not match:
+            raise ParseError(f"identifier expected near {raw[pos:pos + 12]!r}")
+        attribute = match.group(0)
+        pos = match.end()
+    pos = _skip_placeable_spaces(raw, pos)
+    has_call = pos < len(raw) and raw[pos] == "("
+    if name.startswith("-"):
+        if has_call and attribute:
+            raise ParseError("term attribute is not callable")
+        if has_call:
+            args, pos = _parse_call_arguments(raw, pos)
+        else:
+            args = None
+        pos = _skip_placeable_spaces(raw, pos)
+        if raw[pos:pos + 2] == "->":
+            if not attribute:
+                raise ParseError("term value may not be a selector")
+            return _parse_select(raw, pos + 2, ("term_attr", name, attribute),
+                                 stop)
+        if pos >= len(raw) or raw[pos] != "}":
+            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+        element = (("term_attr", name, attribute) if attribute
+                   else ("term_ref", name, args))
+        return element, pos + 1
+    if UPPERCASE.match(name):
+        if not has_call:
+            raise ParseError("function reference requires call arguments")
+        args, pos = _parse_call_arguments(raw, pos)
+        pos = _skip_placeable_spaces(raw, pos)
+        if raw[pos:pos + 2] == "->":
+            return _parse_select(raw, pos + 2, ("func_ref", name, args), stop)
+        if pos >= len(raw) or raw[pos] != "}":
+            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+        return ("func_ref", name, args), pos + 1
+    # Message callees are junk per the grammar.
+    if has_call:
+        raise ParseError("message is not callable")
+    pos = _skip_placeable_spaces(raw, pos)
+    if raw[pos:pos + 2] == "->":
+        element = (("message_attr", name, attribute) if attribute
+                   else ("message_ref", name))
+        return _parse_select(raw, pos + 2, element, stop)
+    if pos >= len(raw) or raw[pos] != "}":
+        raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+    element = (("message_attr", name, attribute) if attribute
+               else ("message_ref", name))
+    return element, pos + 1
+
+
+def _parse_call_arguments(raw: str, pos: int):
+    """CallArguments := "(" (positional | named)* ")" — returns
+    ({"named": {...}, "positional": [...]}, pos)."""
+    if pos >= len(raw) or raw[pos] != "(":
+        raise ParseError(f"expected ( near {raw[pos:pos + 12]!r}")
+    pos += 1
+    named: dict = {}
+    positional: list = []
+    while True:
+        pos = _skip_placeable_spaces(raw, pos)
+        if pos < len(raw) and raw[pos] == ")":
+            break
+        match = NAMED_ARG.match(raw, pos)
+        if match:
+            pos = match.end()
+            value, pos = _parse_arg_expression(raw, pos)
+            named[match.group(1)] = value
+        else:
+            value, pos = _parse_arg_expression(raw, pos)
+            positional.append(value)
+        pos = _skip_placeable_spaces(raw, pos)
+        if pos < len(raw) and raw[pos] == ",":
+            pos += 1
+        elif pos >= len(raw) or raw[pos] != ")":
+            raise ParseError(
+                f"expected , or ) in call arguments near {raw[pos:pos + 12]!r}")
+    return {"named": named, "positional": positional}, pos + 1
+
+
+def _parse_arg_expression(raw: str, pos: int):
+    """Argument values: string/number literals, variables and
+    references — parsed to the same element shape as placeables."""
+    pos = _skip_placeable_spaces(raw, pos)
+    if pos < len(raw) and raw[pos] == '"':
+        return _parse_string_literal(raw, pos, skip_close=True)
+    if pos < len(raw) and raw[pos] in "0123456789-":
+        number = NUMBER.match(raw, pos)
+        if number:
+            return ("text", number.group(0)), number.end()
+    if pos < len(raw) and raw[pos] == "$":
+        pos += 1
+        match = IDENT.match(raw, pos)
+        if not match:
+            raise ParseError(f"identifier expected near {raw[pos:pos + 12]!r}")
+        return ("var", match.group(0)), match.end()
+    match = IDENT.match(raw, pos)
+    if match:
+        return ("message_ref", match.group(0)), match.end()
+    raise ParseError(f"unsupported argument near {raw[pos:pos + 12]!r}")
+
+
+def _parse_string_literal(raw: str, pos: int, skip_close: bool):
     """String literals decode as UTF-16 code units — a surrogate pair
     may straddle two adjacent literals, so the literal keeps its units
-    and adjacent text merges after."""
-    pos += 1
+    and adjacent text merges after. Escapes: \\" \\\\ \\uXXXX and
+    \\UXXXXXX (six hex digits)."""
+    pos += 1  # opening quote
     units: list[int] = []
     while True:
         if pos >= len(raw):
@@ -194,10 +327,16 @@ def _parse_string_literal(raw: str, pos: int):
             esc = raw[pos + 1] if pos + 1 < len(raw) else ""
             if esc == "u":
                 hexdigits = raw[pos + 2:pos + 6]
-                if not re.match(r"[0-9A-Fa-f]{4}\Z", hexdigits):
+                if not HEX4.match(hexdigits):
                     raise ParseError("bad unicode escape")
                 units.append(int(hexdigits, 16))
                 pos += 6
+            elif esc == "U":
+                hexdigits = raw[pos + 2:pos + 8]
+                if not HEX6.match(hexdigits):
+                    raise ParseError("bad unicode escape")
+                units.append(int(hexdigits, 16))
+                pos += 8
             elif esc and esc in "{}\\\"":
                 units.append(ord(esc))
                 pos += 2
@@ -207,13 +346,17 @@ def _parse_string_literal(raw: str, pos: int):
             units.append(ord(char))
             pos += 1
     pos = _skip_placeable_spaces(raw, pos)
-    if pos >= len(raw) or raw[pos] != "}":
-        raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
-    return ("units", units), pos + 1
+    if not skip_close:
+        if pos >= len(raw) or raw[pos] != "}":
+            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+        pos += 1
+    return ("units", units), pos
 
 
-def _parse_select(raw: str, pos: int):
-    variants: list[tuple[str, list]] = []
+def _parse_select(raw: str, pos: int, selector, stop):
+    """SelectExpression := expression "->" variants; the default arm is
+    mandatory. Variant keys are matched as raw strings."""
+    variants: list = []
     default = None
     while True:
         pos = _skip_placeable_spaces(raw, pos)
@@ -233,14 +376,27 @@ def _parse_select(raw: str, pos: int):
             default = elements
         pos = _skip_placeable_spaces(raw, pos)
         if pos < len(raw) and raw[pos] == "}":
+            pos += 1
             break
     if default is None:
         raise ParseError("selector without default arm")
-    return (variants, default), pos + 1
+    return ("select", selector, variants, default), pos
 
 
-def _unbalanced(head: str, body: list[str]) -> bool:
-    raw = "\n".join([head] + body)
+@dataclass
+class _Block:
+    id: str
+    value: list[str] = field(default_factory=list)
+    attrs: dict[str, list[str]] = field(default_factory=dict)
+    current: str | None = None  # None = the message value
+
+    def section(self) -> list[str]:
+        return self.value if self.current is None else self.attrs[self.current]
+
+
+def _unbalanced(block: _Block) -> bool:
+    raw = "\n".join(
+        [*block.value, *[line for lines in block.attrs.values() for line in lines]])
     open_count = 0
     in_string = False
     for ch in raw:
@@ -256,8 +412,7 @@ def _unbalanced(head: str, body: list[str]) -> bool:
     return open_count > 0
 
 
-def _build(message_id: str, head: str, body: list[str]) -> Message:
-    lines = [head] + body
+def _parse_section(lines: list[str]) -> list:
     indents = []
     for line in lines:
         if line == "":
@@ -268,13 +423,27 @@ def _build(message_id: str, head: str, body: list[str]) -> Message:
     stripped = [line[prefix:] for line in lines]
     while len(stripped) > 1 and _is_blank(stripped[0]):
         stripped.pop(0)
-    joined = "\n".join(stripped)
-    elements, _ = _parse_elements(joined, 0, None)
-    return Message(id=message_id, pattern=elements)
+    elements, _ = _parse_elements("\n".join(stripped), 0, None)
+    return elements
+
+
+def _build(block: _Block) -> Message | None:
+    """A block closes into a Message when its joined patterns parse;
+    a pattern that fails to parse is junk — the entry is dropped and
+    parsing continues."""
+    try:
+        return Message(
+            id=block.id,
+            pattern=_parse_section(block.value),
+            attributes={name: _parse_section(lines)
+                        for name, lines in block.attrs.items()},
+        )
+    except Error:
+        return None
 
 
 def parse(source: str) -> list[Message]:
-    """Parser v2: spec-shaped line machine with junk recovery. Line
+    """Parser v3: spec-shaped line machine with junk recovery. Line
     terminators are CR, LF and CRLF; junk is consumed silently and
     parsing continues; entries whose joined pattern fails to parse are
     dropped."""
@@ -282,23 +451,22 @@ def parse(source: str) -> list[Message]:
     if len(lines) > 1 and lines[-1] == "":
         lines.pop()
     messages: list[Message] = []
-    block: tuple[str, str, list[str]] | None = None
+    block: _Block | None = None
 
     def close():
         nonlocal block
         if block is None:
             return
-        try:
-            messages.append(_build(block[0], block[1], block[2]))
-        except Error:
-            pass
+        built = _build(block)
+        if built is not None:
+            messages.append(built)
         block = None
 
     for i, line in enumerate(lines):
         match = ID_LINE.match(line)
         if match:
             close()
-            block = (match.group(1), match.group(2), [])
+            block = _Block(id=match.group(1), value=[match.group(2)])
         elif COMMENT.match(line) or (line.strip(BLANK_CHARS) == "" and block is None):
             close()
         elif line.strip(BLANK_CHARS) == "":
@@ -311,14 +479,21 @@ def parse(source: str) -> list[Message]:
             while j < len(lines) and lines[j].strip(BLANK_CHARS) == "":
                 j += 1
             nxt = lines[j] if j < len(lines) else None
-            if nxt is not None and (nxt[:1] in " \t" or _unbalanced(block[1], block[2])):
-                block[2].append("")
+            if nxt is not None and (nxt[:1] in " \t" or _unbalanced(block)):
+                block.section().append("")
             else:
                 close()
-        elif block is not None and (line[:1] in " \t" or _unbalanced(block[1], block[2])):
+        elif block is not None and line[:1] in " \t" and \
+                (attr := ATTR_LINE.match(line.strip())):
+            # An indented `.attr = value` line opens an attribute
+            # section of the current message.
+            block.attrs[attr.group(1)] = [attr.group(2)]
+            block.current = attr.group(1)
+        elif block is not None and (line[:1] in " \t" or _unbalanced(block)):
             # Continuation: indented lines, and — while the pattern has
-            # unbalanced braces — unindented lines too.
-            block[2].append(line)
+            # unbalanced braces — unindented lines too (a placeable
+            # stays open across them).
+            block.section().append(line)
         elif block is not None:
             # An unindented, brace-balanced line ends the block; the
             # line itself is junk outside any message.
@@ -326,6 +501,142 @@ def parse(source: str) -> list[Message]:
         # else: junk outside any message — consumed, parsing continues.
     close()
     return messages
+
+
+def _entry_pattern(entry):
+    return entry.pattern if isinstance(entry, Message) else entry[0]
+
+
+def _entry_attrs(entry):
+    return entry.attributes if isinstance(entry, Message) else entry[1]
+
+
+class _Formatter:
+    """`messages` maps message ids to Message objects or
+    [pattern_elements, {attr => elements}] pairs; `Bundle.format`
+    provides its own resources to it, and `rhoella.format` wraps
+    ad-hoc catalog values in the same shape."""
+
+    def __init__(self, messages, variables):
+        self.messages = messages
+        self.vars = dict(variables) if variables else {}
+
+    def format_pattern(self, elements, stack) -> str:
+        out = []
+        for element in elements:
+            tag = element[0]
+            if tag == "text":
+                out.append(element[1])
+            elif tag == "units":
+                out.append(_decode_units(element[1]))
+            elif tag == "var":
+                out.append(self._format_var(element[1]))
+            elif tag == "message_ref":
+                out.append(self._format_ref(element[1], stack))
+            elif tag == "message_attr":
+                out.append(self._format_attr_ref(element[1], element[2], stack))
+            elif tag == "term_ref":
+                out.append(self._format_term(element[1], element[2], stack))
+            elif tag == "term_attr":
+                out.append(self._format_term_attr(element[1], element[2], stack))
+            elif tag == "func_ref":
+                out.append(self._format_function(element[1], element[2]))
+            elif tag == "select":
+                out.append(self._format_select(element, stack))
+        return "".join(out)
+
+    def _format_var(self, name) -> str:
+        value = self.vars.get(name)
+        if value is None:
+            return "{ $%s }" % name
+        if value is True:
+            return "true"
+        if value is False:
+            return "false"
+        return str(value)
+
+    def _format_ref(self, message_id, stack) -> str:
+        if message_id in stack:
+            raise ResolutionError(f"cyclic reference to {message_id!r}")
+        entry = self.messages.get(message_id)
+        if entry is None:
+            return "{ %s }" % message_id
+        return self.format_pattern(_entry_pattern(entry), stack + [message_id])
+
+    def _format_attr_ref(self, message_id, attribute, stack) -> str:
+        if message_id in stack:
+            raise ResolutionError(f"cyclic reference to {message_id!r}")
+        entry = self.messages.get(message_id)
+        if entry is None:
+            return "{ %s.%s }" % (message_id, attribute)
+        elements = _entry_attrs(entry).get(attribute)
+        if elements is None:
+            return "{ %s.%s }" % (message_id, attribute)
+        return self.format_pattern(elements, stack + [message_id])
+
+    def _format_term(self, term_id, args, stack) -> str:
+        if term_id in stack:
+            raise ResolutionError(f"cyclic reference to {term_id!r}")
+        entry = self.messages.get(term_id)
+        if entry is None:
+            return "{ %s }" % term_id
+        named = args["named"] if args else {}
+        bound = {name: self._render_arg(element, stack)
+                 for name, element in named.items()}
+        merged = dict(self.vars)
+        merged.update(bound)
+        return _Formatter(self.messages, merged).format_pattern(
+            _entry_pattern(entry), stack + [term_id])
+
+    def _format_term_attr(self, term_id, attribute, stack) -> str:
+        if term_id in stack:
+            raise ResolutionError(f"cyclic reference to {term_id!r}")
+        entry = self.messages.get(term_id)
+        if entry is None:
+            return "{ %s.%s }" % (term_id, attribute)
+        elements = _entry_attrs(entry).get(attribute)
+        if elements is None:
+            return "{ %s.%s }" % (term_id, attribute)
+        return self.format_pattern(elements, stack + [term_id])
+
+    def _format_function(self, name, args) -> str:
+        # A minimal engine registers no builtins: a function reference
+        # renders its own source form, arguments un-evaluated.
+        rendered = [self._arg_source(element) for element in args["positional"]]
+        named = ["%s: %s" % (key, self._arg_source(element))
+                 for key, element in args["named"].items()]
+        return "{ %s(%s) }" % (name, ", ".join(rendered + named))
+
+    def _arg_source(self, element) -> str:
+        tag = element[0]
+        if tag == "var":
+            return "$%s" % element[1]
+        if tag == "text":
+            return element[1]
+        if tag == "units":
+            return '"%s"' % _decode_units(element[1])
+        return "$?"
+
+    def _format_select(self, element, stack) -> str:
+        _, selector, variants, default = element
+        value = self._render_arg(selector, stack)
+        arm = next((pattern for key, pattern in variants if key == value),
+                   default)
+        return self.format_pattern(arm, stack)
+
+    def _render_arg(self, element, stack) -> str:
+        tag = element[0]
+        if tag == "var":
+            return self._format_var(element[1])
+        if tag == "text":
+            return element[1]
+        if tag == "message_ref":
+            entry = self.messages.get(element[1])
+            if entry is None:
+                return "{ %s }" % element[1]
+            return self.format_pattern(_entry_pattern(entry),
+                                       stack + [element[1]])
+        return self.format_pattern([element], stack)
 
 
 class Bundle:
@@ -337,35 +648,30 @@ class Bundle:
             self.messages[message.id] = message
         return self
 
-    def format(self, message_id: str, variables: dict | None = None) -> str:
+    def format(self, message_id: str, variables: dict | None = None,
+               attribute: str | None = None) -> str:
         message = self.messages.get(message_id)
         if message is None:
             raise ResolutionError(f"unknown message {message_id!r}")
-        return _format(self.messages, message.pattern, variables or {}, 0)
-
-
-def _format(messages, elements, variables, depth):
-    if depth > MAX_DEPTH:
-        raise ResolutionError("message nesting too deep")
-    out = []
-    for element in elements:
-        tag = element[0]
-        if tag == "text":
-            out.append(element[1])
-        elif tag == "var":
-            value = variables.get(element[1])
-            out.append("{%s}" % element[1] if value is None else str(value))
-        elif tag == "ref":
-            message = messages.get(element[1])
-            if message is None:
+        pattern = message.pattern
+        if attribute is not None:
+            pattern = message.attributes.get(attribute)
+            if pattern is None:
                 raise ResolutionError(
-                    f"reference to unknown message {element[1]!r}")
-            out.append(_format(messages, message.pattern, variables,
-                               depth + 1))
-        else:
-            _, name, variants, default = element
-            value = variables.get(name)
-            selector = "{%s}" % name if value is None else str(value)
-            arm = next((p for k, p in variants if k == selector), default)
-            out.append(_format(messages, arm, variables, depth + 1))
-    return "".join(out)
+                    f"unknown attribute {attribute!r} on {message_id!r}")
+        return _Formatter(self.messages, variables).format_pattern(
+            pattern, [message_id])
+
+
+def format(pattern: str, variables: dict | None = None,
+           messages: dict | None = None) -> str:
+    """Format a raw pattern string directly: parses it as a Fluent
+    pattern and resolves it against the variable bag. The entry point
+    for hosts whose catalogs live outside FTL resources (e.g. label
+    vocabularies carrying message values)."""
+    table = {
+        message_id: (_parse_elements(value, 0, None)[0], {})
+        for message_id, value in (messages or {}).items()
+    }
+    return _Formatter(table, variables).format_pattern(
+        _parse_elements(pattern, 0, None)[0], [])
