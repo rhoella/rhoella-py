@@ -38,12 +38,14 @@ dropped. String literals decode as UTF-16 code units — a surrogate
 pair may straddle two adjacent string literals, and lone surrogates
 decode to U+FFFD.
 
-Fluent semantics preserved: a missing variable renders as ``{ $name }``
-(soft fallback); a reference to an unknown message or attribute
-renders as its own literal ``{ id }`` / ``{ id.attr }``; unknown
-functions render as ``{ FN(...) }`` with their arguments un-evaluated;
-term parameters bind as variables inside the term; resolution follows
-reference chains with cycle detection instead of a depth cap.
+Fluent semantics preserved (per the upstream resolution fixtures): a
+missing variable renders as ``{$name}``; a reference to an unknown
+message or attribute renders as its own literal ``{id}`` /
+``{id.attr}``; unknown functions render as ``{FN()}`` (name only, per
+upstream); term parameters bind WITHOUT the outer variables (only
+call arguments are visible inside a term); cyclic references fall
+back to their source form and resolution continues; the number of
+placeable resolutions per format is bounded.
 """
 from __future__ import annotations
 
@@ -66,14 +68,14 @@ class ResolutionError(Error):
 @dataclass
 class Message:
     id: str
-    pattern: list
+    pattern: list | None  # None = an attributes-only message (NoValue)
     attributes: dict = field(default_factory=dict)
 
 
 # AST elements:
 # ("text", str) | ("units", [int]) | ("var", name) |
 # ("message_ref", id) | ("message_attr", id, attr) |
-# ("term_ref", id, args) | ("term_attr", id, attr) |
+# ("term_ref", id, args) | ("term_attr", id, attr, args) |
 # ("func_ref", name, args) |
 # ("select", selector_element, [(key, pattern)], default_pattern)
 # with args = {"named": {name: element}, "positional": [element]}.
@@ -84,7 +86,6 @@ UPPERCASE = re.compile(r"[A-Z][A-Z0-9_-]*\Z")
 IDENT = re.compile(r"[A-Za-z-][A-Za-z0-9_-]*")
 NAMED_ARG = re.compile(r"([A-Za-z][A-Za-z0-9_-]*)[ \t]*:[ \t]*")
 NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
-NUMBER_CLOSE = re.compile(r"(-?[0-9]+(?:\.[0-9]+)?)[ \t\n]*\}")
 HEX4 = re.compile(r"[0-9A-Fa-f]{4}\Z")
 HEX6 = re.compile(r"[0-9A-Fa-f]{6}\Z")
 BLANK_CHARS = " \t\n\x0b\x0c\r\x00"
@@ -158,7 +159,9 @@ def _decode_units(units: list[int]) -> str:
             out.append(chr(0x10000 + ((code - 0xD800) << 10) +
                            (units[i + 1] - 0xDC00)))
             i += 2
-        elif 0xD800 <= code <= 0xDFFF:
+        elif 0xD800 <= code <= 0xDFFF or code > 0x10FFFF:
+            # Lone surrogates and out-of-range code points decode to
+            # U+FFFD (a raw \U escape can exceed the Unicode range).
             out.append("�")
             i += 1
         else:
@@ -175,12 +178,31 @@ def _skip_placeable_spaces(raw, pos):
 
 def _parse_placeable(raw: str, pos: int, stop: str | None):
     pos = _skip_placeable_spaces(raw, pos)
+    if pos < len(raw) and raw[pos] == "{":
+        # Placeables nest: { { "Foo" } }.
+        inner, pos = _parse_placeable(raw, pos + 1, stop)
+        pos = _skip_placeable_spaces(raw, pos)
+        if pos >= len(raw) or raw[pos] != "}":
+            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+        return inner, pos + 1
     if pos < len(raw) and raw[pos] == '"':
-        return _parse_string_literal(raw, pos, skip_close=False)
+        element, pos = _parse_string_literal(raw, pos, skip_close=True)
+        pos = _skip_placeable_spaces(raw, pos)
+        if raw[pos:pos + 2] == "->":
+            return _parse_select(raw, pos + 2, element, stop)
+        if pos >= len(raw) or raw[pos] != "}":
+            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+        return element, pos + 1
     if pos < len(raw) and raw[pos] in "0123456789-":
-        number = NUMBER_CLOSE.match(raw, pos)
+        number = NUMBER.match(raw, pos)
         if number:
-            return ("text", number.group(1)), number.end()
+            element = ("text", number.group(0))
+            pos = _skip_placeable_spaces(raw, number.end())
+            if raw[pos:pos + 2] == "->":
+                return _parse_select(raw, pos + 2, element, stop)
+            if pos >= len(raw) or raw[pos] != "}":
+                raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+            return element, pos + 1
     if pos < len(raw) and raw[pos] == "$":
         pos += 1
         match = IDENT.match(raw, pos)
@@ -216,8 +238,9 @@ def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
     pos = _skip_placeable_spaces(raw, pos)
     has_call = pos < len(raw) and raw[pos] == "("
     if name.startswith("-"):
-        if has_call and attribute:
-            raise ParseError("term attribute is not callable")
+        # Term attributes may carry call arguments (upstream:
+        # {-ship.gender(style: "chicago") -> ...}); term values may
+        # not be selectors.
         if has_call:
             args, pos = _parse_call_arguments(raw, pos)
         else:
@@ -226,11 +249,11 @@ def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
         if raw[pos:pos + 2] == "->":
             if not attribute:
                 raise ParseError("term value may not be a selector")
-            return _parse_select(raw, pos + 2, ("term_attr", name, attribute),
-                                 stop)
+            return _parse_select(raw, pos + 2,
+                                 ("term_attr", name, attribute, args), stop)
         if pos >= len(raw) or raw[pos] != "}":
             raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
-        element = (("term_attr", name, attribute) if attribute
+        element = (("term_attr", name, attribute, args) if attribute
                    else ("term_ref", name, args))
         return element, pos + 1
     if UPPERCASE.match(name):
@@ -430,11 +453,15 @@ def _parse_section(lines: list[str]) -> list:
 def _build(block: _Block) -> Message | None:
     """A block closes into a Message when its joined patterns parse;
     a pattern that fails to parse is junk — the entry is dropped and
-    parsing continues."""
+    parsing continues. An attributes-only message has no value
+    (upstream NoValue)."""
     try:
+        pattern = _parse_section(block.value)
+        if all(_is_blank(line) for line in block.value):
+            pattern = None
         return Message(
             id=block.id,
-            pattern=_parse_section(block.value),
+            pattern=pattern,
             attributes={name: _parse_section(lines)
                         for name, lines in block.attrs.items()},
         )
@@ -511,15 +538,31 @@ def _entry_attrs(entry):
     return entry.attributes if isinstance(entry, Message) else entry[1]
 
 
+class _Budget:
+    """Budget bounds the number of placeable resolutions per top-level
+    format — the fluent-rs TooManyPlaceables defense (bomb.yaml)."""
+
+    LIMIT = 1000
+
+    def __init__(self):
+        self.spent = 0
+
+    def spend(self):
+        self.spent += 1
+        if self.spent > self.LIMIT:
+            raise ResolutionError("too many placeables")
+
+
 class _Formatter:
     """`messages` maps message ids to Message objects or
     [pattern_elements, {attr => elements}] pairs; `Bundle.format`
     provides its own resources to it, and `rhoella.format` wraps
     ad-hoc catalog values in the same shape."""
 
-    def __init__(self, messages, variables):
+    def __init__(self, messages, variables, budget: _Budget | None = None):
         self.messages = messages
         self.vars = dict(variables) if variables else {}
+        self.budget = budget if budget is not None else _Budget()
 
     def format_pattern(self, elements, stack) -> str:
         out = []
@@ -538,17 +581,19 @@ class _Formatter:
             elif tag == "term_ref":
                 out.append(self._format_term(element[1], element[2], stack))
             elif tag == "term_attr":
-                out.append(self._format_term_attr(element[1], element[2], stack))
+                out.append(self._format_term_attr(element[1], element[2],
+                                                  element[3], stack))
             elif tag == "func_ref":
-                out.append(self._format_function(element[1], element[2]))
+                out.append(self._format_function(element[1]))
             elif tag == "select":
                 out.append(self._format_select(element, stack))
         return "".join(out)
 
     def _format_var(self, name) -> str:
+        self.budget.spend()
         value = self.vars.get(name)
         if value is None:
-            return "{ $%s }" % name
+            return "{$%s}" % name
         if value is True:
             return "true"
         if value is False:
@@ -556,66 +601,79 @@ class _Formatter:
         return str(value)
 
     def _format_ref(self, message_id, stack) -> str:
-        if message_id in stack:
-            raise ResolutionError(f"cyclic reference to {message_id!r}")
+        self.budget.spend()
         entry = self.messages.get(message_id)
         if entry is None:
-            return "{ %s }" % message_id
+            return "{%s}" % message_id
+        if message_id in stack:
+            return "{%s}" % message_id
+        if _entry_pattern(entry) is None:
+            return "{%s}" % message_id
         return self.format_pattern(_entry_pattern(entry), stack + [message_id])
 
     def _format_attr_ref(self, message_id, attribute, stack) -> str:
-        if message_id in stack:
-            raise ResolutionError(f"cyclic reference to {message_id!r}")
+        self.budget.spend()
         entry = self.messages.get(message_id)
         if entry is None:
-            return "{ %s.%s }" % (message_id, attribute)
+            return "{%s.%s}" % (message_id, attribute)
+
+        # Attribute chains cycle on their own keys: an attribute
+        # referencing its own message's value resolves; only
+        # attr -> attr chains cycle.
+        cycle_key = "%s.%s" % (message_id, attribute)
+        if cycle_key in stack:
+            return "{%s}" % cycle_key
+
         elements = _entry_attrs(entry).get(attribute)
         if elements is None:
-            return "{ %s.%s }" % (message_id, attribute)
-        return self.format_pattern(elements, stack + [message_id])
+            return "{%s}" % cycle_key
+        return self.format_pattern(elements, stack + [cycle_key])
 
     def _format_term(self, term_id, args, stack) -> str:
-        if term_id in stack:
-            raise ResolutionError(f"cyclic reference to {term_id!r}")
+        self.budget.spend()
         entry = self.messages.get(term_id)
         if entry is None:
-            return "{ %s }" % term_id
+            return "{%s}" % term_id
+        if term_id in stack:
+            return "{%s}" % term_id
+        if _entry_pattern(entry) is None:
+            return "{%s}" % term_id
+
+        # Term parameters bind WITHOUT the outer variables: upstream
+        # semantics — externals are not inherited into term resolution,
+        # only the call arguments are visible inside.
         named = args["named"] if args else {}
         bound = {name: self._render_arg(element, stack)
                  for name, element in named.items()}
-        merged = dict(self.vars)
-        merged.update(bound)
-        return _Formatter(self.messages, merged).format_pattern(
+        return _Formatter(self.messages, bound, self.budget).format_pattern(
             _entry_pattern(entry), stack + [term_id])
 
-    def _format_term_attr(self, term_id, attribute, stack) -> str:
-        if term_id in stack:
-            raise ResolutionError(f"cyclic reference to {term_id!r}")
+    def _format_term_attr(self, term_id, attribute, args, stack) -> str:
+        self.budget.spend()
         entry = self.messages.get(term_id)
         if entry is None:
-            return "{ %s.%s }" % (term_id, attribute)
+            return "{%s.%s}" % (term_id, attribute)
+
         elements = _entry_attrs(entry).get(attribute)
+        cycle_key = "%s.%s" % (term_id, attribute)
         if elements is None:
-            return "{ %s.%s }" % (term_id, attribute)
-        return self.format_pattern(elements, stack + [term_id])
+            return "{%s}" % cycle_key
+        if cycle_key in stack:
+            return "{%s}" % cycle_key
 
-    def _format_function(self, name, args) -> str:
-        # A minimal engine registers no builtins: a function reference
-        # renders its own source form, arguments un-evaluated.
-        rendered = [self._arg_source(element) for element in args["positional"]]
-        named = ["%s: %s" % (key, self._arg_source(element))
-                 for key, element in args["named"].items()]
-        return "{ %s(%s) }" % (name, ", ".join(rendered + named))
+        # Term-attribute parameters bind without outer variables, like
+        # term references (upstream: {-ship.gender(style: "chicago")}).
+        named = args["named"] if args else {}
+        bound = {name: self._render_arg(element, stack)
+                 for name, element in named.items()}
+        return _Formatter(self.messages, bound, self.budget).format_pattern(
+            elements, stack + [cycle_key])
 
-    def _arg_source(self, element) -> str:
-        tag = element[0]
-        if tag == "var":
-            return "$%s" % element[1]
-        if tag == "text":
-            return element[1]
-        if tag == "units":
-            return '"%s"' % _decode_units(element[1])
-        return "$?"
+    def _format_function(self, name) -> str:
+        # A minimal engine registers no builtins: an unknown function
+        # renders its name and empty parentheses, per the upstream
+        # fallback shape ({MISSING()}), arguments not shown.
+        return "{%s()}" % name
 
     def _format_select(self, element, stack) -> str:
         _, selector, variants, default = element
@@ -633,7 +691,7 @@ class _Formatter:
         if tag == "message_ref":
             entry = self.messages.get(element[1])
             if entry is None:
-                return "{ %s }" % element[1]
+                return "{%s}" % element[1]
             return self.format_pattern(_entry_pattern(entry),
                                        stack + [element[1]])
         return self.format_pattern([element], stack)
@@ -653,14 +711,19 @@ class Bundle:
         message = self.messages.get(message_id)
         if message is None:
             raise ResolutionError(f"unknown message {message_id!r}")
-        pattern = message.pattern
         if attribute is not None:
             pattern = message.attributes.get(attribute)
             if pattern is None:
                 raise ResolutionError(
                     f"unknown attribute {attribute!r} on {message_id!r}")
+        else:
+            pattern = message.pattern
+        if pattern is None:
+            raise ResolutionError(f"message {message_id!r} has no value")
+        # Direct attribute formatting starts a fresh resolution stack.
+        stack = [] if attribute is not None else [message_id]
         return _Formatter(self.messages, variables).format_pattern(
-            pattern, [message_id])
+            pattern, stack)
 
 
 def format(pattern: str, variables: dict | None = None,
