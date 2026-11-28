@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rhoella"
+version = "0.1.0"
+description = "Rhoella — a minimal Fluent (FTL) engine for Metanorma (from the Greek rhoia: the flow)"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [{name = "Metanorma"}]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Internationalization",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["rhoella"]
