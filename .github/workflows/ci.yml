@@ -28,4 +28,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      # The toolcache Pythons bundle no packages: the behavior fixtures
+      # need the PyYAML safe loader explicitly installed.
+      - run: python3 -m pip install pyyaml
       - run: python3 test_parity.py
+      - run: python3 test_behavior.py
