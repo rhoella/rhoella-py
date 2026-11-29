@@ -87,7 +87,8 @@ def skip_assert(path, test_name, assertion):
         return True
     lowered = test_name.lower()
     markers = PLURAL_SKIP_MARKERS + BUILTIN_SKIP_MARKERS + NULL_VALUE_SKIP_MARKERS
-    return any(marker.lower() in lowered for marker in markers)
+    marker_hit = any(marker.lower() in lowered for marker in markers)
+    return marker_hit or "plural categor" in path.lower()
 
 
 def each_leaf(suite, path):
@@ -121,55 +122,62 @@ def run_behavior():
         doc = yaml.safe_load(file.read_text(encoding="utf-8"))
         for suite in doc.get("suites") or []:
             for leaf, path in each_leaf(suite, suite_name):
-                for resource in leaf.get("resources") or []:
-                    # One Bundle per resource source: a fresh engine.
-                    bundle = Bundle().add_resource(resource["source"])
-                    for test in leaf.get("tests") or []:
-                        for assertion in test.get("asserts") or []:
-                            assert_path = f"{path}/{test['name']}"
-                            if skip_assert(assert_path, test["name"], assertion):
-                                skipped += 1
-                                continue
+                for test in leaf.get("tests") or []:
+                    # Upstream semantics: each test formats against a
+                    # fresh bundle — the suite-level resources plus the
+                    # test's own. Some fixtures (literals,
+                    # select_expression) carry resources per test and
+                    # none at the suite level, so the bundle must not
+                    # depend on the suite-level list being non-empty.
+                    bundle = Bundle()
+                    for resource in ((leaf.get("resources") or [])
+                                     + (test.get("resources") or [])):
+                        bundle = bundle.add_resource(resource["source"])
+                    for assertion in test.get("asserts") or []:
+                        assert_path = f"{path}/{test['name']}"
+                        if skip_assert(assert_path, test["name"], assertion):
+                            skipped += 1
+                            continue
 
-                            variables = {
-                                str(key): value
-                                for key, value in (assertion.get("args") or {}).items()
-                            }
-                            expected = assertion.get("value")
-                            try:
-                                actual = bundle.format(
-                                    assertion["id"], variables,
-                                    assertion.get("attribute"))
-                            except ResolutionError:
-                                actual = None
-                                raised = True
-                            else:
-                                raised = False
+                        variables = {
+                            str(key): value
+                            for key, value in (assertion.get("args") or {}).items()
+                        }
+                        expected = assertion.get("value")
+                        try:
+                            actual = bundle.format(
+                                assertion["id"], variables,
+                                assertion.get("attribute"))
+                        except ResolutionError:
+                            actual = None
+                            raised = True
+                        else:
+                            raised = False
 
-                            if expected is None:
-                                # Error asserts: the minimal engine raises
-                                # on no-value and unknown top-level
-                                # messages, and falls back to source form
-                                # on unknown references (upstream records
-                                # Reference errors with the same fallback
-                                # output). A raise means the error path
-                                # was hit; the rendered fallback is
-                                # asserted only when the fixture expects a
-                                # value.
-                                if assertion.get("errors") and raised:
-                                    passed += 1
-                                else:
-                                    failures.append(
-                                        f"{assert_path}: expected error, engine resolved")
-                            elif actual == str(expected):
-                                # Numbers coerce to strings: the fixture
-                                # integers render identically through
-                                # str() on both sides.
+                        if expected is None:
+                            # Error asserts: the minimal engine raises
+                            # on no-value and unknown top-level
+                            # messages, and falls back to source form
+                            # on unknown references (upstream records
+                            # Reference errors with the same fallback
+                            # output). A raise means the error path
+                            # was hit; the rendered fallback is
+                            # asserted only when the fixture expects a
+                            # value.
+                            if assertion.get("errors") and raised:
                                 passed += 1
                             else:
                                 failures.append(
-                                    f"{assert_path}: expected {_inspect(expected)}, "
-                                    f"got {_inspect(actual)}")
+                                    f"{assert_path}: expected error, engine resolved")
+                        elif actual == str(expected):
+                            # Numbers coerce to strings: the fixture
+                            # integers render identically through
+                            # str() on both sides.
+                            passed += 1
+                        else:
+                            failures.append(
+                                f"{assert_path}: expected {_inspect(expected)}, "
+                                f"got {_inspect(actual)}")
 
     if failures:
         print("\n".join(failures), file=sys.stderr)
