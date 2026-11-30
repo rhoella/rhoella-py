@@ -46,6 +46,12 @@ upstream); term parameters bind WITHOUT the outer variables (only
 call arguments are visible inside a term); cyclic references fall
 back to their source form and resolution continues; the number of
 placeable resolutions per format is bounded.
+
+Public introspection: ``references()`` (also on every ``Message``)
+lists the message and term ids a pattern references — the static
+analysis strict hosts walk against their catalog;
+``parse_with_junk()`` returns the messages alongside the junk entries
+the line machine dropped.
 """
 from __future__ import annotations
 
@@ -70,6 +76,38 @@ class Message:
     id: str
     pattern: list | None  # None = an attributes-only message (NoValue)
     attributes: dict = field(default_factory=dict)
+
+    def references(self) -> list[str]:
+        """Static analysis: the message and term ids the value pattern
+        references (attributes excluded) — see rhoella.references."""
+        return references(self.pattern)
+
+
+def references(pattern: list | None) -> list[str]:
+    """Static analysis: the message and term ids this pattern
+    references (message ids bare, term ids with their leading dash,
+    member attributes stripped), including selectors. Strict hosts
+    walk this against their catalog to fail loudly on unknown
+    references — the engine itself renders unknown references softly,
+    per the upstream fallback fixtures. Variables and function names
+    are not references; duplicates collapse, first appearance wins."""
+    refs: list[str] = []
+
+    def walk(elements: list) -> None:
+        for element in elements:
+            tag = element[0]
+            if tag in ("message_ref", "message_attr", "term_ref", "term_attr"):
+                if element[1] not in refs:
+                    refs.append(element[1])
+            elif tag == "select":
+                _, selector, variants, default = element
+                walk([selector])
+                for _, arm in variants:
+                    walk(arm)
+                walk(default)
+
+    walk(pattern or [])
+    return refs
 
 
 # AST elements:
@@ -409,6 +447,7 @@ def _parse_select(raw: str, pos: int, selector, stop):
 @dataclass
 class _Block:
     id: str
+    line: str = ""  # the raw id line, for junk-entry metadata
     value: list[str] = field(default_factory=list)
     attrs: dict[str, list[str]] = field(default_factory=dict)
     current: str | None = None  # None = the message value
@@ -469,16 +508,53 @@ def _build(block: _Block) -> Message | None:
         return None
 
 
-def parse(source: str) -> list[Message]:
+def _block_source(block: _Block) -> str:
+    """The block's raw source: the id line, the continuation lines,
+    then the attribute lines — the joined order the parser reads."""
+    lines = [block.line, *block.value[1:]]
+    for attr_lines in block.attrs.values():
+        lines.extend(attr_lines)
+    return "\n".join(lines)
+
+
+@dataclass
+class JunkEntry:
+    """One junk entry: a dropped message block keeps its id and raw
+    source; junk consumed outside any message has a null id."""
+
+    id: str | None
+    source: str
+
+
+@dataclass
+class ParseResult:
+    """parse_with_junk's output: the same messages as parse(), plus
+    the junk entries the line machine dropped, in source order (the
+    reference drops junk silently; this is the port-side
+    introspection of that classification)."""
+
+    messages: list[Message]
+    junk: list[JunkEntry]
+
+
+def parse_with_junk(source: str) -> ParseResult:
     """Parser v3: spec-shaped line machine with junk recovery. Line
     terminators are CR, LF and CRLF; junk is consumed silently and
     parsing continues; entries whose joined pattern fails to parse are
-    dropped."""
+    dropped — and reported in ParseResult.junk."""
     lines = re.split(r"\r\n|\r|\n", source)
     if len(lines) > 1 and lines[-1] == "":
         lines.pop()
     messages: list[Message] = []
+    junk: list[JunkEntry] = []
     block: _Block | None = None
+    junk_run: list[str] | None = None  # consecutive junk lines outside any message
+
+    def flush_junk():
+        nonlocal junk_run
+        if junk_run is not None:
+            junk.append(JunkEntry(id=None, source="\n".join(junk_run)))
+            junk_run = None
 
     def close():
         nonlocal block
@@ -487,16 +563,22 @@ def parse(source: str) -> list[Message]:
         built = _build(block)
         if built is not None:
             messages.append(built)
+        else:
+            junk.append(JunkEntry(id=block.id, source=_block_source(block)))
         block = None
 
     for i, line in enumerate(lines):
         match = ID_LINE.match(line)
+        blank = match is None and _is_blank(line)
         if match:
+            flush_junk()
             close()
-            block = _Block(id=match.group(1), value=[match.group(2)])
-        elif COMMENT.match(line) or (line.strip(BLANK_CHARS) == "" and block is None):
+            block = _Block(id=match.group(1), line=line, value=[match.group(2)])
+        elif COMMENT.match(line) or blank and block is None:
+            flush_junk()
             close()
-        elif line.strip(BLANK_CHARS) == "":
+        elif blank:
+            flush_junk()
             if block is None:
                 continue
             # Lookahead: the blank line is interior to the block when a
@@ -525,9 +607,21 @@ def parse(source: str) -> list[Message]:
             # An unindented, brace-balanced line ends the block; the
             # line itself is junk outside any message.
             close()
-        # else: junk outside any message — consumed, parsing continues.
+            (junk_run := junk_run or []).append(line)
+        else:
+            # Junk outside any message: consumed, parsing continues.
+            (junk_run := junk_run or []).append(line)
     close()
-    return messages
+    flush_junk()
+    return ParseResult(messages=messages, junk=junk)
+
+
+def parse(source: str) -> list[Message]:
+    """Parser v3: spec-shaped line machine with junk recovery. Line
+    terminators are CR, LF and CRLF; junk is consumed silently and
+    parsing continues; entries whose joined pattern fails to parse are
+    dropped."""
+    return parse_with_junk(source).messages
 
 
 def _entry_pattern(entry):

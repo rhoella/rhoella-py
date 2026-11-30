@@ -34,3 +34,4 @@ jobs:
       - run: python3 -m pip install pyyaml
       - run: python3 test_parity.py
       - run: python3 test_behavior.py
+      - run: python3 test_api.py
