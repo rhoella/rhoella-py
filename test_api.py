@@ -38,6 +38,9 @@ for raw, expected in REFERENCE_REFERENCES.items():
     checks += 1
 
 # Attributes are not walked; a NoValue message references nothing.
+# The null value ruling: a direct format of the no-value message
+# returns None (fluent.js/fluent-rs semantics) — a reference to it
+# still renders the source form, and unknown attributes still raise.
 no_value = Bundle().add_resource("nv =\n  .attr = {x}\nmain = M")
 nv = no_value.messages["nv"]
 assert nv.pattern is None
@@ -45,8 +48,10 @@ assert nv.references() == []
 assert list(nv.attributes) == ["attr"]
 assert nv.attributes["attr"] == [("message_ref", "x")]
 assert no_value.messages["main"].references() == []
+assert no_value.format("nv") is None
+assert no_value.format("nv", {}, "attr") == "{x}"
 try:
-    no_value.format("nv")
+    no_value.format("nv", {}, "nonesuch")
     raise AssertionError("expected ResolutionError")
 except ResolutionError:
     pass

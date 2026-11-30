@@ -71,6 +71,15 @@ class ResolutionError(Error):
     pass
 
 
+class FunctionError(Error):
+    """Raised by a registered function when its arguments are invalid
+    (wrong arity, non-numeric input). The formatter renders the
+    function-name fallback ``FN()`` (no braces — upstream's
+    argument-error shape, distinct from the ``{FN()}`` unknown-function
+    fallback); any other exception propagates, because it is a bug in
+    the callable."""
+
+
 @dataclass
 class Message:
     id: str
@@ -127,6 +136,138 @@ NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 HEX4 = re.compile(r"[0-9A-Fa-f]{4}\Z")
 HEX6 = re.compile(r"[0-9A-Fa-f]{6}\Z")
 BLANK_CHARS = " \t\n\x0b\x0c\r\x00"
+# The engine's module-level `list()` function shadows the builtin —
+# the variable renderer needs the type before that.
+_LIST_TYPE = list
+
+_NUMBER_SHAPE = re.compile(r"\A(-?)(\d+)(?:\.(\d+))?\Z")
+_NUMBER_VALUE = re.compile(r"\A-?\d+(\.\d+)?\Z")
+_INTEGER_VALUE = re.compile(r"\A-?\d+\Z")
+_GROUPING = re.compile(r"(\d)(?=(\d{3})+$)")
+
+
+# ---------------------------------------------------------------------------
+# The default function registry a Bundle starts with: the ISO-style set
+# the fleet needs first (the reference's Rhoella::Functions). Registration
+# is explicit — a Bundle's registry is the ONLY source of function
+# behavior (the resolver has no hard-coded builtins), and an unregistered
+# name keeps the ``{FN()}`` fallback. Hosts add their own with
+# Bundle.register.
+# ---------------------------------------------------------------------------
+
+def _digits(option) -> int | None:
+    text = str(option) if option is not None else ""
+    return int(text) if _INTEGER_VALUE.match(text) else None
+
+
+def _expects_number(function_name: str, value) -> None:
+    if not _NUMBER_VALUE.match(str(value).strip()):
+        raise FunctionError(f"{function_name} expects a number, got {value!r}")
+
+
+def _integer(function_name: str, value) -> int:
+    text = str(value).strip()
+    if not _INTEGER_VALUE.match(text):
+        raise FunctionError(f"expects an integer, got {value!r}")
+    return int(text, 10)
+
+
+def number_function(value, **opts) -> str:
+    """NUMBER: fluent NUMBER semantics for the default en-US locale —
+    group separators every three integer digits, half-up rounding to
+    ``maximumFractionDigits`` (default 3, the Intl default), zero-padded
+    to ``minimumFractionDigits`` (default 0) and ``minimumIntegerDigits``
+    (default 1). ``useGrouping: false`` disables the separators; unknown
+    options are ignored. The value is decimal-string math — no Float
+    precision artifacts."""
+    match = _NUMBER_SHAPE.match(str(value).strip())
+    if match is None:
+        raise FunctionError(f"NUMBER expects a number, got {value!r}")
+    sign, int_part, frac_part = match.group(1), match.group(2), match.group(3) or ""
+    # Ruby `x || default`: 0 is truthy there — the None sentinel keeps
+    # the reference's semantics (0 is falsy in Python).
+    max_digits = _digits(opts.get("maximumFractionDigits"))
+    max_frac = max(3 if max_digits is None else max_digits, 0)
+    min_digits = _digits(opts.get("minimumFractionDigits"))
+    min_frac = max(0 if min_digits is None else min_digits, 0)
+    if max_frac < min_frac:
+        max_frac = min_frac
+
+    # Round the magnitude half-up at max_frac fraction digits: keep
+    # int+frac padded to exactly len(int)+max_frac digits, look at the
+    # first dropped digit (the reference's decimal-string math).
+    all_digits = int_part + frac_part.ljust(max_frac, "0")
+    keep = len(int_part) + max_frac
+    dropped = all_digits[keep] if len(all_digits) > keep else None
+    scaled = int(all_digits[:keep].lstrip("0") or "0")
+    if dropped is not None and dropped >= "5":
+        scaled += 1
+    scale = 10 ** max_frac
+    frac_str = str(scaled % scale).rjust(max_frac, "0") if max_frac > 0 else ""
+    int_str = str(scaled // scale)
+
+    frac_str = frac_str.rstrip("0")
+    if len(frac_str) < min_frac:
+        frac_str = frac_str.ljust(min_frac, "0")
+    min_int_digits = _digits(opts.get("minimumIntegerDigits"))
+    min_int = max(1 if min_int_digits is None else min_int_digits, 0)
+    int_str = int_str.rjust(min_int, "0")
+    if str(opts.get("useGrouping", "")).lower() != "false":
+        int_str = _GROUPING.sub(r"\1,", int_str)
+    return sign + int_str + (f".{frac_str}" if frac_str else "")
+
+
+def spellout_function(value, **opts) -> str:
+    """SPELLOUT: RBNF-backed number spelling over the sealed CLDR
+    package — ``SPELLOUT($n, locale: "ja", ruleset: "spellout-cardinal")``.
+    The ruleset defaults to the locale's citation cardinal (the
+    artifact's role: spellout-cardinal, or the CLDR-marked citation
+    form — masculine/sinokorean where the locale genders them); any
+    other baked ruleset name is addressable. Invalid number arguments
+    raise FunctionError (the ``SPELLOUT()`` fallback, like NUMBER); a
+    locale or ruleset the package lacks, or rule syntax the evaluator
+    does not implement, raises CldrError — loud, never silently wrong."""
+    _expects_number("SPELLOUT", value)
+    return Cldr.spellout(_integer("SPELLOUT", value),
+                         locale=opts.get("locale", "en-US"),
+                         ruleset=opts.get("ruleset", "spellout-cardinal"))
+
+
+def ordinal_function(value, **opts) -> str:
+    """ORDINAL: the spellout-ordinal surface ("1st"→"first", ja
+    "第…"), defaulting to the locale's citation ordinal role; per-label
+    key overrides flow from catalogs as term attributes."""
+    _expects_number("ORDINAL", value)
+    return Cldr.ordinal(_integer("ORDINAL", value),
+                        locale=opts.get("locale", "en-US"),
+                        ruleset=opts.get("ruleset", "spellout-ordinal"))
+
+
+def list_function(value, **opts) -> str:
+    """LIST: fluent's list-conjunction builtin over the baked CLDR
+    listPatterns — ``LIST($items, conj: "and"/"or"/"unit")`` joins
+    already-localized items with the locale's start/middle/end/"2"
+    pairs (the host localizes; rhoella only joins). Items arrive as a
+    Fluent list variable (rendered ", "-joined — see the formatter) or
+    a literal string of the same shape; locales the package lacks fall
+    back to the bare ", " join (the plurals fallback law)."""
+    items = value.split(", ") if isinstance(value, str) else [
+        str(item) for item in value]
+    return Cldr.list(items,
+                     locale=opts.get("locale", "en-US"),
+                     conj=opts.get("conj", "and"),
+                     style=opts.get("style", "standard"))
+
+
+class Functions:
+    """The default registry hash a Bundle starts with."""
+
+    DEFAULT = {
+        "NUMBER": number_function,
+        "SPELLOUT": spellout_function,
+        "ORDINAL": ordinal_function,
+        "LIST": list_function,
+    }
 
 
 def _is_blank(line: str) -> bool:
@@ -653,10 +794,12 @@ class _Formatter:
     provides its own resources to it, and `rhoella.format` wraps
     ad-hoc catalog values in the same shape."""
 
-    def __init__(self, messages, variables, budget: _Budget | None = None):
+    def __init__(self, messages, variables, budget: _Budget | None = None,
+                 functions: dict | None = None):
         self.messages = messages
         self.vars = dict(variables) if variables else {}
         self.budget = budget if budget is not None else _Budget()
+        self.functions = functions if functions is not None else {}
 
     def format_pattern(self, elements, stack) -> str:
         out = []
@@ -678,7 +821,7 @@ class _Formatter:
                 out.append(self._format_term_attr(element[1], element[2],
                                                   element[3], stack))
             elif tag == "func_ref":
-                out.append(self._format_function(element[1]))
+                out.append(self._format_function(element[1], element[2], stack))
             elif tag == "select":
                 out.append(self._format_select(element, stack))
         return "".join(out)
@@ -692,6 +835,11 @@ class _Formatter:
             return "true"
         if value is False:
             return "false"
+        # A Fluent list variable (an array external argument) renders
+        # as its elements joined with ", " (fluent.js semantics) — the
+        # join convention the LIST builtin consumes.
+        if isinstance(value, _LIST_TYPE):
+            return ", ".join(str(item) for item in value)
         return str(value)
 
     def _format_ref(self, message_id, stack) -> str:
@@ -739,7 +887,8 @@ class _Formatter:
         named = args["named"] if args else {}
         bound = {name: self._render_arg(element, stack)
                  for name, element in named.items()}
-        return _Formatter(self.messages, bound, self.budget).format_pattern(
+        return _Formatter(self.messages, bound, self.budget,
+                          self.functions).format_pattern(
             _entry_pattern(entry), stack + [term_id])
 
     def _format_term_attr(self, term_id, attribute, args, stack) -> str:
@@ -760,14 +909,28 @@ class _Formatter:
         named = args["named"] if args else {}
         bound = {name: self._render_arg(element, stack)
                  for name, element in named.items()}
-        return _Formatter(self.messages, bound, self.budget).format_pattern(
+        return _Formatter(self.messages, bound, self.budget,
+                          self.functions).format_pattern(
             elements, stack + [cycle_key])
 
-    def _format_function(self, name) -> str:
-        # A minimal engine registers no builtins: an unknown function
-        # renders its name and empty parentheses, per the upstream
-        # fallback shape ({MISSING()}), arguments not shown.
-        return "{%s()}" % name
+    def _format_function(self, name, args, stack) -> str:
+        """A function call resolves through the bundle's registry: an
+        unregistered name renders the unknown-function fallback
+        ``{FN()}`` (name only, per upstream); a registered callable
+        receives the rendered positional arguments and named options,
+        and a FunctionError renders the argument-error fallback
+        ``FN()`` (no braces, per upstream's arity fixture)."""
+        callable_ = self.functions.get(name)
+        if callable_ is None:
+            return "{%s()}" % name
+        positional = [self._render_arg(element, stack)
+                      for element in args["positional"]]
+        named = {key: self._render_arg(element, stack)
+                 for key, element in args["named"].items()}
+        try:
+            return callable_(*positional, **named)
+        except FunctionError:
+            return "%s()" % name
 
     def _format_select(self, element, stack) -> str:
         _, selector, variants, default = element
@@ -792,8 +955,21 @@ class _Formatter:
 
 
 class Bundle:
-    def __init__(self):
+    def __init__(self, functions: dict | None = None):
         self.messages: dict[str, Message] = {}
+        # The function registry: the ONLY source of function behavior —
+        # an unregistered name keeps the ``{FN()}`` fallback. Starts as
+        # a copy of Functions.DEFAULT; hosts add their own with
+        # register().
+        self.functions = functions if functions is not None else dict(Functions.DEFAULT)
+
+    def register(self, name: str, callable_) -> "Bundle":
+        """Register a function callable. Registered functions
+        participate in call expressions ``{ FN($x, opt: "v") }``: the
+        callable receives the rendered positional arguments and named
+        options (strings), and returns the rendered string."""
+        self.functions[name] = callable_
+        return self
 
     def add_resource(self, source: str) -> "Bundle":
         for message in parse(source):
@@ -801,7 +977,12 @@ class Bundle:
         return self
 
     def format(self, message_id: str, variables: dict | None = None,
-               attribute: str | None = None) -> str:
+               attribute: str | None = None) -> str | None:
+        """Format a message. The null value ruling: a direct format of
+        a message with no value (attributes-only, upstream NoValue)
+        returns None — fluent.js and fluent-rs semantics. Unknown
+        messages, unknown attributes and resolution errors still
+        raise."""
         message = self.messages.get(message_id)
         if message is None:
             raise ResolutionError(f"unknown message {message_id!r}")
@@ -813,10 +994,11 @@ class Bundle:
         else:
             pattern = message.pattern
         if pattern is None:
-            raise ResolutionError(f"message {message_id!r} has no value")
+            return None
         # Direct attribute formatting starts a fresh resolution stack.
         stack = [] if attribute is not None else [message_id]
-        return _Formatter(self.messages, variables).format_pattern(
+        return _Formatter(self.messages, variables,
+                          functions=self.functions).format_pattern(
             pattern, stack)
 
 
@@ -830,5 +1012,66 @@ def format(pattern: str, variables: dict | None = None,
         message_id: (_parse_elements(value, 0, None)[0], {})
         for message_id, value in (messages or {}).items()
     }
-    return _Formatter(table, variables).format_pattern(
+    return _Formatter(table, variables,
+                      functions=dict(Functions.DEFAULT)).format_pattern(
         _parse_elements(pattern, 0, None)[0], [])
+
+
+# ---------------------------------------------------------------------------
+# The CLDR engine API (Kaleidl-style module functions): the audited
+# surface every consumer of the twitter_cldr replacement calls. The
+# data lives in the optional rhoella-cldr package (or any directory
+# the host supplies); without it these raise CldrError naming the
+# install — loud, never silently wrong.
+# ---------------------------------------------------------------------------
+
+def spellout(number: int, locale: str = "en-US",
+             ruleset: str = "spellout-cardinal") -> str:
+    """RBNF-backed number spelling: rhoella.spellout(42, locale="ja") →
+    "四十二". `ruleset` selects a baked ruleset ("spellout-cardinal" is
+    the locale's citation cardinal; "spellout-ordinal" and friends are
+    addressable). Raises rhoella.CldrError for locales or rulesets the
+    package lacks and for rule syntax beyond the evaluator's documented
+    subset — never silently wrong."""
+    return Cldr.spellout(number, locale=locale, ruleset=ruleset)
+
+
+def ordinal(number: int, locale: str = "en-US",
+            ruleset: str = "spellout-ordinal") -> str:
+    """The ordinal surface: rhoella.ordinal(1) → "first"; ja/zh
+    ordinate forms come from their baked roles. `ruleset` selects a
+    baked ruleset (default "spellout-ordinal", the citation ordinal)."""
+    return Cldr.ordinal(number, locale=locale, ruleset=ruleset)
+
+
+def calendar_symbols(locale: str) -> dict | None:
+    """The gregorian calendar symbol tables for a locale: months, days,
+    dayPeriods — wide/abbreviated contexts under their CLDR keys."""
+    return Cldr.calendar_symbols(locale)
+
+
+def plural_category(number, locale: str = "en-US",
+                    type: str = "cardinal") -> str:
+    """The CLDR plural category for a number in a locale (delegates to
+    the package-fed evaluator behind the plural selectors). `type`
+    selects the CLDR table: "cardinal" (default) or "ordinal"."""
+    return PluralRules.category(number, locale, type)
+
+
+def list(items, locale: str = "en-US", conj: str = "and",
+         style: str = "standard") -> str:
+    """Join already-localized items with the locale's baked listPattern
+    (the host localizes; rhoella only joins)."""
+    return Cldr.list(items, locale=locale, conj=conj, style=style)
+
+
+# The sealed-package loader and the evaluator namespaces (the
+# reference's Rhoella::Cldr / Rhoella::Rbnf / Rhoella::PluralRules).
+from . import cldr as _cldr_module
+from .cldr import (CldrError, LIST_TYPES, load_cldr_data, set_cldr_data,
+                   clear_cldr_data)
+from .plural_rules import PluralRules, RULES as PLURAL_RULES_OVERRIDE
+from .rbnf import (Group as RbnfGroup, Rule as RbnfRule, RuleSet as RbnfRuleSet,
+                   UnsupportedRuleError, tokenize as rbnf_tokenize)
+
+Cldr = _cldr_module

@@ -10,7 +10,12 @@ ROOT = Path(__file__).resolve().parent
 TESTSUITE = ROOT / "testsuite"
 
 sys.path.insert(0, str(ROOT))
-from rhoella import Bundle, Error
+from rhoella import Bundle, Error, load_cldr_data
+
+# The cldr-* vectors render SPELLOUT/ORDINAL/LIST through the default
+# registry: the sealed data package must be attached first (the test
+# fixture copy — rhoella-cldr v0.1.0 bytes — until the package is cut).
+load_cldr_data(ROOT / "fixtures" / "cldr")
 
 
 def run_case(resource, case_id, expected):
@@ -44,6 +49,7 @@ def upstream_conformance():
 
 def main():
     total = 0
+    skipped = 0
     # Per-case resource override; the default resource is core.ftl —
     # mirrors the SSOT vector generator (tools/gen_vectors.rb).
     resources = {
@@ -54,6 +60,14 @@ def main():
         "missing-attr-ref": "features.ftl",
         "func-unknown": "features.ftl",
         "func-missing-var": "features.ftl",
+        "func-number": "features.ftl",
+        "func-number-fraction": "features.ftl",
+        "func-number-grouping": "features.ftl",
+        "select-plural-one": "features.ftl",
+        "select-plural-other": "features.ftl",
+        "select-plural-decimal": "features.ftl",
+        "select-plural-exact": "features.ftl",
+        "null-value-direct": "features.ftl",
         "unicode-U-escape": "features.ftl",
         "unicode-u-escape": "features.ftl",
         "term-shadow": "features.ftl",
@@ -69,19 +83,55 @@ def main():
         "cycle-b": "cycle.ftl",
         "self-cycle": "features.ftl",
         "select-without-default": "select-no-default.ftl",
+        "cldr-clause": "cldr.ftl",
+        "cldr-clause-ja": "cldr.ftl",
+        "cldr-clause-zh": "cldr.ftl",
+        "cldr-clause-big": "cldr.ftl",
+        "cldr-clause-negative": "cldr.ftl",
+        "cldr-annex": "cldr.ftl",
+        "cldr-annex-de": "cldr.ftl",
+        "cldr-annex-ja": "cldr.ftl",
+        "cldr-annex-hundred": "cldr.ftl",
+        "cldr-refs": "cldr.ftl",
+        "cldr-refs-or": "cldr.ftl",
+        "cldr-refs-ja": "cldr.ftl",
+        "cldr-refs-zh": "cldr.ftl",
+        "cldr-refs-single": "cldr.ftl",
+        "cldr-refs-unknown-locale": "cldr.ftl",
+        "cldr-spellout-fallback": "cldr.ftl",
+        "cldr-ordinal-fallback": "cldr.ftl",
     }
 
     def resource_for(case_id):
         name = resources.get(case_id, "core.ftl")
         return f"testsuite/semantics/resources/{name}"
 
+    # Explicit skip class (the behavior runners' law: skipped vectors
+    # are documented, never silent): the rhoella/rhoella#21
+    # registry-wave vectors — the plural-category SELECTORS (a numeric
+    # selector falling back to the CLDR category). NUMBER is registered
+    # (the func-number vectors run), the null-value ruling landed (the
+    # null vectors run), and select-plural-exact runs on exact
+    # matching; the three category-matching selectors wait for that
+    # wave. The ids pin the vectors — a v0.1.x change to their
+    # expectations fails loudly here.
+    pending_wave_vectors = {
+        "select-plural-one",
+        "select-plural-other",
+        "select-plural-decimal",
+    }
+
     for name in ("core", "errors"):
         spec = json.loads((ROOT / "testsuite" / "semantics" / "expected" / f"{name}.json")
                           .read_text(encoding="utf-8"))
         for case_id, expected in spec.items():
+            if case_id in pending_wave_vectors:
+                skipped += 1
+                continue
             run_case(resource_for(case_id), case_id, expected)
             total += 1
-    print(f"python parity: {total} cases green")
+    print(f"python parity: {total} cases green, {skipped} skipped "
+          f"(rhoella/rhoella#21 registry wave pending)")
     upstream_conformance()
 
 
