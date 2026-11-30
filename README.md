@@ -11,3 +11,40 @@ and API-accessor suites (upstream classification + resolution vectors
     python3 test_parity.py
     python3 test_behavior.py
     python3 test_api.py
+
+## The CLDR surface (optional data package)
+
+rhoella carries the CLDR code — the sealed-package loader (lazy,
+checksum-verified against the manifest sha256 seals), the RBNF
+evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
+NUMBER default registry and the engine API:
+
+    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols
+
+    spellout(42, "ja")                  # 四十二
+    ordinal(1)                          # first
+    list(["ISO", "IEC", "ITU"])         # ISO, IEC, and ITU
+    plural_category("1", "en-US")       # one
+    calendar_symbols("en")              # months / days / dayPeriods
+
+The same four functions are registered in every Bundle's default
+registry, so `{ SPELLOUT($n) }` renders inside messages directly; a
+Bundle's registry is the only source of function behavior.
+
+The DATA is not bundled: it lives in the optional
+[rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach
+it in one of three ways (checked in this order):
+
+1. an explicit directory — `load_cldr_data("<dir>")` (the rhoella-cldr
+   layout: manifest.json + artifacts);
+2. the `RHOELLA_CLDR_DATA` environment variable pointing at such a
+   directory;
+3. the installed `rhoella-cldr` package (discovered through
+   importlib.resources).
+
+Without data the locale functions raise the named `CldrError` — loud,
+never silently wrong; the core Fluent functions are unaffected. Every
+load verifies the artifact seals; a corrupted copy fails loudly with a
+checksum mismatch instead of serving wrong locale data. Rule syntax
+beyond the RBNF evaluator's documented spellout subset raises
+`UnsupportedRuleError` rather than approximated output.
