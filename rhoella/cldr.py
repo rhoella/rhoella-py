@@ -172,6 +172,17 @@ def list_patterns() -> dict:
     return _load_artifact("list-patterns.json")["locales"]
 
 
+def number_symbols(locale: str) -> dict | None:
+    """The number-symbol record for a locale (rhoella-cldr#1): the
+    decimal/group/plus/minus/percent signs, minimumGroupingDigits and
+    the decimal pattern — the per-locale symbol set number formatting
+    needs (the plurimath surface). None for locales the package lacks
+    (the fallback law, like plurals)."""
+    records = _load_artifact("number-symbols.json")["locales"]
+    key = _resolve(locale, list(records.keys()))
+    return None if key is None else records[key]
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's listPattern

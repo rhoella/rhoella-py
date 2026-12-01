@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from rhoella import (Bundle, Cldr, CldrError, Error, FunctionError,
                      Functions, UnsupportedRuleError, list, load_cldr_data,
-                     clear_cldr_data, ordinal, plural_category, spellout)
+                     clear_cldr_data, number_symbols, ordinal,
+                     plural_category, spellout)
 
 FIXTURES = ROOT / "fixtures" / "cldr"
 
@@ -85,10 +86,23 @@ checks += 5
 load_cldr_data(FIXTURES)
 
 assert Cldr.release() == "49.0.0"
-assert Cldr.locales() == ["en", "ja", "zh", "zh-Hant", "fr", "de", "es",
-                          "ru", "ar", "ko", "it", "pt"]
+assert len(Cldr.locales()) == 38
+assert "en" in Cldr.locales() and "zh-Hant" in Cldr.locales()
 assert Cldr.verify() is True
 checks += 3
+
+# numberSymbols (rhoella-cldr#1 / rhoella#25): the sealed record set.
+en_symbols = number_symbols("en")
+assert en_symbols["symbols"]["decimal"] == "."
+assert en_symbols["symbols"]["group"] == ","
+assert en_symbols["symbols"]["percentSign"] == "%"
+assert en_symbols["decimal_pattern"] == "#,##0.###"
+assert number_symbols("de")["symbols"]["decimal"] == ","
+assert number_symbols("de-CH")["symbols"]["group"] == "'"
+assert number_symbols("pt-PT")["symbols"]["group"] == "\u00a0"
+assert number_symbols("en-US")["symbols"] == number_symbols("en")["symbols"]
+assert number_symbols("xx") is None
+checks += 9
 
 # The surface, sanity-pinned (the oracle below carries the volume).
 assert spellout(42) == "forty-two"
@@ -268,5 +282,24 @@ assert numbered.format("d", {"n": "1234.5"}) == "1234.5"
 assert numbered.format("e", {"n": "0.5"}) == "1"
 assert numbered.format("f", {"n": "soon"}) == "NUMBER()"
 checks += 6
+
+# NUMBER locale: (rhoella#26) — the signs come from the sealed record;
+# the no-locale renders above stay byte-identical.
+localized = Bundle()
+localized.add_resource(
+    "a = { NUMBER($n, locale: \"de\") }\n"
+    "b = { NUMBER($n, locale: \"de-CH\") }\n"
+    "c = { NUMBER($n, locale: \"es\", maximumFractionDigits: 0) }\n"
+    "d = { NUMBER($n, locale: \"xx\") }\n")
+assert localized.format("a", {"n": "1234.5"}) == "1.234,5"
+assert localized.format("b", {"n": "1234567.25"}) == "1'234'567.25"
+assert localized.format("c", {"n": "9999"}) == "9999"
+assert localized.format("c", {"n": "10000"}) == "10.000"
+try:
+    localized.format("d", {"n": 1})
+    raise AssertionError("expected CldrError")
+except CldrError:
+    pass
+checks += 5
 
 print(f"python cldr surface: {checks} checks green")

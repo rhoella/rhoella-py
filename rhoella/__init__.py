@@ -179,11 +179,32 @@ def number_function(value, **opts) -> str:
     to ``minimumFractionDigits`` (default 0) and ``minimumIntegerDigits``
     (default 1). ``useGrouping: false`` disables the separators; unknown
     options are ignored. The value is decimal-string math — no Float
-    precision artifacts."""
+    precision artifacts. ``locale:`` localizes the decimal and group
+    signs against the sealed CLDR package's number-symbols record
+    (rhoella-cldr#1) — grouping honors the record's minimumGroupingDigits
+    and the pattern's group size, and the minus sign comes from the
+    record; a locale the package lacks raises CldrError (loud, never
+    silently en-US). Without the option the package is never touched."""
     match = _NUMBER_SHAPE.match(str(value).strip())
     if match is None:
         raise FunctionError(f"NUMBER expects a number, got {value!r}")
+    locale = opts.get("locale")
+    symbols = None
+    if locale is not None:
+        symbols = Cldr.number_symbols(str(locale))
+        if symbols is None:
+            raise CldrError(
+                f"no baked number symbols for locale {locale!r} "
+                f"(package carries: {', '.join(Cldr.locales())})")
+    symbol_set = symbols["symbols"] if symbols else {
+        "decimal": ".", "group": ",", "minusSign": "-"}
+    decimal = symbol_set["decimal"]
+    group = symbol_set["group"]
+    width = _group_width(symbols) if symbols else 3
+    min_group = int(symbols.get("minimum_grouping_digits", 1)) if symbols else 1
     sign, int_part, frac_part = match.group(1), match.group(2), match.group(3) or ""
+    if sign == "-" and symbols is not None:
+        sign = symbol_set["minusSign"]
     # Ruby `x || default`: 0 is truthy there — the None sentinel keeps
     # the reference's semantics (0 is falsy in Python).
     max_digits = _digits(opts.get("maximumFractionDigits"))
@@ -213,8 +234,17 @@ def number_function(value, **opts) -> str:
     min_int = max(1 if min_int_digits is None else min_int_digits, 0)
     int_str = int_str.rjust(min_int, "0")
     if str(opts.get("useGrouping", "")).lower() != "false":
-        int_str = _GROUPING.sub(r"\1,", int_str)
-    return sign + int_str + (f".{frac_str}" if frac_str else "")
+        if len(int_str) >= width + min_group:
+            int_str = re.sub(
+                "(\\d)(?=(\\d{%d})+$)" % width, lambda m: m.group(1) + group, int_str)
+    return sign + int_str + (f"{decimal}{frac_str}" if frac_str else "")
+
+
+def _group_width(symbols):
+    """The decimal pattern's primary group size ("#,##0.###" → 3; no
+    separator → 0, never grouped)."""
+    int_part = symbols.get("decimal_pattern", "#,##0.###").split(".", 1)[0]
+    return len(int_part.rsplit(",", 1)[-1])
 
 
 def spellout_function(value, **opts) -> str:
@@ -1048,6 +1078,15 @@ def calendar_symbols(locale: str) -> dict | None:
     """The gregorian calendar symbol tables for a locale: months, days,
     dayPeriods — wide/abbreviated contexts under their CLDR keys."""
     return Cldr.calendar_symbols(locale)
+
+
+def number_symbols(locale: str) -> dict | None:
+    """The number-symbol record for a locale (rhoella#25): decimal/
+    group/plus/minus/percent signs, minimumGroupingDigits and the
+    decimal pattern — the per-locale symbol set number formatting
+    needs (the plurimath surface). None for locales the package lacks;
+    CldrError when no package is installed."""
+    return Cldr.number_symbols(locale)
 
 
 def plural_category(number, locale: str = "en-US",
