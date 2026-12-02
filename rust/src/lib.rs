@@ -17,6 +17,22 @@ fn render_number(
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}: {}", e.kind(), e)))
 }
 
+/// Render a number under a profile with an INLINE format delta (YAML
+/// text, a mapping) merged over the resolved chain (plurimath#652).
+#[pyfunction]
+#[pyo3(signature = (value, profile, delta_yaml, format = None, lang = "en"))]
+fn render_number_delta(
+    value: &str,
+    profile: &str,
+    delta_yaml: &str,
+    format: Option<&str>,
+    lang: &str,
+) -> PyResult<String> {
+    rhoella::render_number_delta(value, profile, format, lang, delta_yaml).map_err(|e| {
+        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}: {}", e.kind(), e))
+    })
+}
+
 /// Point the core's profile loader at a profile directory.
 #[pyfunction]
 fn set_profiles_data_dir(path: &str) {
@@ -56,6 +72,7 @@ fn set_cldr_data_dir(path: &str) {
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(render_number, m)?)?;
     m.add_function(wrap_pyfunction!(set_profiles_data_dir, m)?)?;
+    m.add_function(wrap_pyfunction!(render_number_delta, m)?)?;
     m.add_function(wrap_pyfunction!(collation_sort_key, m)?)?;
     m.add_function(wrap_pyfunction!(collation_compare, m)?)?;
     m.add_function(wrap_pyfunction!(set_cldr_data_dir, m)?)?;
