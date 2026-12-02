@@ -86,7 +86,7 @@ checks += 5
 load_cldr_data(FIXTURES)
 
 assert Cldr.release() == "49.0.0"
-assert len(Cldr.locales()) == 38
+assert len(Cldr.locales()) == 96
 assert "en" in Cldr.locales() and "zh-Hant" in Cldr.locales()
 assert Cldr.verify() is True
 checks += 3
