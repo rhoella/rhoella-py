@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from rhoella import (Bundle, Cldr, CldrError, Error, FunctionError,
                      Functions, UnsupportedRuleError, list, load_cldr_data,
-                     clear_cldr_data, number_symbols, ordinal,
+                     clear_cldr_data, number_format, number_symbols, ordinal,
                      plural_category, spellout)
 
 FIXTURES = ROOT / "fixtures" / "cldr"
@@ -103,6 +103,24 @@ assert number_symbols("pt-PT")["symbols"]["group"] == "\u00a0"
 assert number_symbols("en-US")["symbols"] == number_symbols("en")["symbols"]
 assert number_symbols("xx") is None
 checks += 9
+
+# numberFormat (rhoella#35): the config with the grouping read off the
+# pattern — the same shape the Ruby reference serves.
+assert number_format("en") == {
+    "cldr_release": "49.0.0", "locale": "en", "default_numbering_system": "latn",
+    "symbols": {"decimal": ".", "group": ",", "plusSign": "+",
+                "minusSign": "-", "percentSign": "%"},
+    "minimum_grouping_digits": 1,
+    "patterns": {"decimal": "#,##0.###"},
+    "grouping": {"primary": 3, "secondary": None},
+}, number_format("en")
+assert number_format("hi")["grouping"] == {"primary": 3, "secondary": 2}
+assert number_format("en-IN")["grouping"] == {"primary": 3, "secondary": 2}
+assert number_format("es")["grouping"] == {"primary": 3, "secondary": None}
+assert number_format("es")["minimum_grouping_digits"] == 2
+assert number_format("en-US")["grouping"] == number_format("en")["grouping"]
+assert number_format("xx") is None
+checks += 7
 
 # The surface, sanity-pinned (the oracle below carries the volume).
 assert spellout(42) == "forty-two"

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "rhoella"
 version = "0.2.0"
-description = "Rhoella — the localization engine for normative publishing: Fluent + sealed locale data + number profiles (the Rust core; rhoella#31)"
+description = "Rhoella — the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core)"
 readme = "README.md"
 license = {text = "BSD-2-Clause"}
 requires-python = ">=3.10"

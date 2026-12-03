@@ -183,6 +183,31 @@ def number_symbols(locale: str) -> dict | None:
     return None if key is None else records[key]
 
 
+def _grouping_sizes(pattern: str) -> dict:
+    runs = [sum(1 for char in run if char in "#0") for run in pattern.split(".")[0].split(",")]
+    secondary = runs[-2] if len(runs) > 1 and runs[-2] > 1 else None
+    return {"primary": runs[-1] if runs else None, "secondary": secondary}
+
+
+def number_format(locale: str) -> dict | None:
+    """The number config for a locale (rhoella#35 — the one number surface
+    the engine keeps; numbers render in plurimath): the record above with
+    the decimal pattern under "patterns" and the grouping sizes read off
+    it — primary is the rightmost group, secondary the one before it when
+    it is a fixed size ("#,##,##0.###" → 3 / 2; "#,##0.###" → 3 / None) —
+    and minimumGroupingDigits as an int. None for locales the package
+    lacks."""
+    record = number_symbols(locale)
+    if record is None:
+        return None
+    pattern = record.get("decimal_pattern")
+    config = {key: value for key, value in record.items() if key != "decimal_pattern"}
+    config["minimum_grouping_digits"] = int(record.get("minimum_grouping_digits", 0))
+    config["patterns"] = {"decimal": pattern}
+    config["grouping"] = _grouping_sizes(pattern or "")
+    return config
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's listPattern

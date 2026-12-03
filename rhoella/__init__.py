@@ -1089,6 +1089,15 @@ def number_symbols(locale: str) -> dict | None:
     return Cldr.number_symbols(locale)
 
 
+def number_format(locale: str) -> dict | None:
+    """The number config for a locale (rhoella#35): the symbol record plus
+    "patterns" (the decimal pattern) and "grouping" (primary / secondary
+    sizes read off it) with minimumGroupingDigits as an int — the l10n
+    config the number renderer (plurimath) consumes. None for locales the
+    package lacks; CldrError when no package is installed."""
+    return Cldr.number_format(locale)
+
+
 def plural_category(number, locale: str = "en-US",
                     type: str = "cardinal") -> str:
     """The CLDR plural category for a number in a locale (delegates to
