@@ -1107,6 +1107,15 @@ def calendar_symbols(locale: str) -> dict | None:
     return Cldr.calendar_symbols(locale)
 
 
+def display_name(code: str, locale: str = "en-US",
+                 kind: str = "language") -> str | None:
+    """The display name for a code (language, script or territory) in a
+    locale (rhoella#39): display_name("de", "fr") → "allemand". None for
+    a code or locale the package lacks — the locale-function fallback
+    law; an unknown kind raises CldrError."""
+    return Cldr.display_name(code, locale, kind=kind)
+
+
 def number_symbols(locale: str) -> dict | None:
     """The number-symbol record for a locale (rhoella#25): decimal/
     group/plus/minus/percent signs, minimumGroupingDigits and the
