@@ -23,10 +23,13 @@ ROOT = Path(__file__).resolve().parent
 TESTSUITE = ROOT / "testsuite"
 
 sys.path.insert(0, str(ROOT))
-from rhoella import Bundle, ResolutionError
+from rhoella import Bundle, ResolutionError, load_cldr_data
 
 
 BEHAVIOR_DIR = TESTSUITE / "upstream" / "behavior"
+# The plural arm reads the sealed package: attach the fixture copy
+# (the same dev/test bytes tools/run_behavior.rb points the loader at).
+load_cldr_data(ROOT / "fixtures" / "cldr")
 
 # Suites (or suite paths) deliberately outside the minimal subset:
 # * functions_runtime — requires REGISTERED builtins (IDENTITY, NUMBER,
@@ -38,9 +41,9 @@ BEHAVIOR_DIR = TESTSUITE / "upstream" / "behavior"
 # * context — bundle API surface (hasMessage, Overriding errors)
 # * values_format — direct attribute-format API variants and the
 #   "{???}" crash shape
-# * select_expression / literals / primitives — plural-category
-#   matching cases (one/other as CLDR categories) are skipped
-#   individually below; exact-match cases run.
+# * select_expression / literals / primitives — exact-match cases and
+#   the CLDR plural-category cases both run: the plural arm is ported
+#   and the sealed fixture is attached above.
 SKIPPED_SUITES = [
     "functions_runtime",
     "isolating",
@@ -48,16 +51,6 @@ SKIPPED_SUITES = [
     "bomb",
     "context",
     "values_format",
-]
-
-# Asserts whose matching relies on CLDR plural categories: a number
-# selector matching [one] (or ["one"]) needs plural rules, which the
-# minimal engine does not implement — exact matches still run.
-PLURAL_SKIP_MARKERS = [
-    "matches plural categories",
-    "matches the plural category",
-    "can match plural categories",
-    "the plural category forms",
 ]
 
 # Registered-builtin cases (IDENTITY/CONCAT/NUMBER with a function
@@ -86,20 +79,25 @@ def skip_assert(path, test_name, assertion):
     if assertion.get("skip"):
         return True
     lowered = test_name.lower()
-    markers = PLURAL_SKIP_MARKERS + BUILTIN_SKIP_MARKERS + NULL_VALUE_SKIP_MARKERS
-    marker_hit = any(marker.lower() in lowered for marker in markers)
-    return marker_hit or "plural categor" in path.lower()
+    markers = BUILTIN_SKIP_MARKERS + NULL_VALUE_SKIP_MARKERS
+    return any(marker.lower() in lowered for marker in markers)
 
 
-def each_leaf(suite, path):
+def each_leaf(suite, path, config=None):
     """Suites nest (suite → suites → … → resources/tests); the leaves
-    carrying tests are yielded with their full suite path."""
+    carrying tests are yielded with their full suite path and effective
+    bundle config (a suite's `bundles` first entry overrides its
+    parent's)."""
     path = f"{path}/{suite['name']}"
+    merged = dict(config or {})
+    bundles = suite.get("bundles") or []
+    if bundles:
+        merged.update(bundles[0] or {})
     if suite.get("suites"):
         for child in suite["suites"]:
-            yield from each_leaf(child, path)
+            yield from each_leaf(child, path, merged)
     else:
-        yield suite, path
+        yield suite, path, merged
 
 
 def _inspect(value):
@@ -121,15 +119,14 @@ def run_behavior():
         suite_name = file.stem
         doc = yaml.safe_load(file.read_text(encoding="utf-8"))
         for suite in doc.get("suites") or []:
-            for leaf, path in each_leaf(suite, suite_name):
+            for leaf, path, config in each_leaf(suite, suite_name):
+                locales = config.get("locales") or ["en-US"]
                 for test in leaf.get("tests") or []:
                     # Upstream semantics: each test formats against a
                     # fresh bundle — the suite-level resources plus the
-                    # test's own. Some fixtures (literals,
-                    # select_expression) carry resources per test and
-                    # none at the suite level, so the bundle must not
-                    # depend on the suite-level list being non-empty.
-                    bundle = Bundle()
+                    # test's own; the fixture's effective bundle config
+                    # drives the plural-category locale.
+                    bundle = Bundle(locale=locales[0])
                     for resource in ((leaf.get("resources") or [])
                                      + (test.get("resources") or [])):
                         bundle = bundle.add_resource(resource["source"])

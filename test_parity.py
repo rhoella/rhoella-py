@@ -49,7 +49,6 @@ def upstream_conformance():
 
 def main():
     total = 0
-    skipped = 0
     # Per-case resource override; the default resource is core.ftl —
     # mirrors the SSOT vector generator (tools/gen_vectors.rb).
     resources = {
@@ -106,32 +105,13 @@ def main():
         name = resources.get(case_id, "core.ftl")
         return f"testsuite/semantics/resources/{name}"
 
-    # Explicit skip class (the behavior runners' law: skipped vectors
-    # are documented, never silent): the rhoella/rhoella#21
-    # registry-wave vectors — the plural-category SELECTORS (a numeric
-    # selector falling back to the CLDR category). NUMBER is registered
-    # (the func-number vectors run), the null-value ruling landed (the
-    # null vectors run), and select-plural-exact runs on exact
-    # matching; the three category-matching selectors wait for that
-    # wave. The ids pin the vectors — a v0.1.x change to their
-    # expectations fails loudly here.
-    pending_wave_vectors = {
-        "select-plural-one",
-        "select-plural-other",
-        "select-plural-decimal",
-    }
-
     for name in ("core", "errors"):
         spec = json.loads((ROOT / "testsuite" / "semantics" / "expected" / f"{name}.json")
                           .read_text(encoding="utf-8"))
         for case_id, expected in spec.items():
-            if case_id in pending_wave_vectors:
-                skipped += 1
-                continue
             run_case(resource_for(case_id), case_id, expected)
             total += 1
-    print(f"python parity: {total} cases green, {skipped} skipped "
-          f"(rhoella/rhoella#21 registry wave pending)")
+    print(f"python parity: {total} cases green")
     upstream_conformance()
 
 
