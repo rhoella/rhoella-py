@@ -1116,33 +1116,6 @@ def display_name(code: str, locale: str = "en-US",
     return Cldr.display_name(code, locale, kind=kind)
 
 
-def unit_name(unit: str, locale: str = "en-US",
-              form: str = "long") -> str | None:
-    """The unit display name for a CLDR unit id in a locale and form
-    (rhoella#40): unit_name("length-kilometer", "fr") → "kilomètres".
-    form is "long" (default) / "short" / "narrow". A unit missing its
-    display name raises CldrError — never an English fallback; None for
-    locales the package lacks."""
-    return Cldr.unit_name(unit, locale, form)
-
-
-def unit_pattern(unit: str, count=1, locale: str = "en-US",
-                 form: str = "long") -> str | None:
-    """The pluralized unit pattern for a count (rhoella#40): the pattern
-    with the {0} placeholder, keyed by the count's CLDR plural
-    category. A unit the package does not carry raises CldrError —
-    never an English fallback; None for locales the package lacks."""
-    return Cldr.unit_pattern(unit, count, locale, form)
-
-
-def unit_compound_pattern(kind: str, locale: str = "en-US",
-                          form: str = "long") -> str | None:
-    """The compound unit pattern for a form (rhoella#40): kind is "per",
-    "times", "power2" or "power3". A kind the form lacks raises
-    CldrError; None for locales the package lacks."""
-    return Cldr.unit_compound_pattern(kind, locale, form)
-
-
 def number_symbols(locale: str) -> dict | None:
     """The number-symbol record for a locale (rhoella#25): decimal/
     group/plus/minus/percent signs, minimumGroupingDigits and the
