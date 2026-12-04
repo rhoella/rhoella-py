@@ -46,6 +46,7 @@ _artifacts: dict[str, Any] = {}
 _calendar_locales: list[str] | None = None
 _list_locales: list[str] | None = None
 _rbnf_locales: list[str] | None = None
+_unit_locales_cache: list[str] | None = None
 
 
 def _file_reader(root: str) -> Reader:
@@ -96,12 +97,14 @@ def set_cldr_data(reader: Reader | None) -> None:
     """Supply (or detach) the raw data source. Resets all caches: the
     next read re-verifies the seal."""
     global _reader, _manifest, _calendar_locales, _list_locales, _rbnf_locales
+    global _unit_locales_cache
     _reader = reader
     _manifest = None
     _artifacts.clear()
     _calendar_locales = None
     _list_locales = None
     _rbnf_locales = None
+    _unit_locales_cache = None
 
 
 def clear_cldr_data() -> None:
@@ -206,6 +209,93 @@ def display_name(code: str, locale: str = "en-US",
         return None
     entries = _load_artifact(f"display-names/{key}.json").get(table) or {}
     return entries.get(code)
+
+
+UNIT_FORMS = ("long", "short", "narrow")
+
+
+def _unit_form(form: str) -> str:
+    key = str(form)
+    if key not in UNIT_FORMS:
+        raise CldrError(f"unknown unit form {key!r}")
+    return key
+
+
+def _unit_locales() -> list:
+    global _unit_locales_cache
+    if _unit_locales_cache is None:
+        _unit_locales_cache = [key for key in _artifact_locale_keys("units")
+                               if key != "manifest"]
+    return _unit_locales_cache
+
+
+def _unit_record(unit: str, locale: str, form: str) -> dict | None:
+    form_key = _unit_form(form)
+    key = _resolve(locale, _unit_locales())
+    if key is None:
+        return None
+    forms = _load_artifact(f"units/{key}.json").get("forms") or {}
+    record = (forms.get(form_key) or {}).get(unit)
+    if record is None:
+        raise CldrError(
+            f"the package carries no unit {unit!r} "
+            f"(form {form_key!r}, locale {key!r})")
+    return record
+
+
+def unit_name(unit: str, locale: str = "en-US",
+              form: str = "long") -> str | None:
+    """The unit display name for a CLDR unit id in a locale and form
+    (rhoella#40): unit_name("length-kilometer", "fr") → "kilomètres".
+    form is "long" (default) / "short" / "narrow". A unit missing its
+    display name raises CldrError — never an English fallback; None for
+    locales the package lacks."""
+    record = _unit_record(unit, locale, form)
+    if record is None:
+        return None
+    name = record.get("displayName")
+    if not isinstance(name, str):
+        raise CldrError(f"no display name for unit {unit!r} (form {form!r})")
+    return name
+
+
+def unit_pattern(unit: str, count=1, locale: str = "en-US",
+                 form: str = "long") -> str | None:
+    """The pluralized unit pattern for a count (rhoella#40): the pattern
+    with the {0} placeholder, keyed by the count's CLDR plural
+    category. A unit the package does not carry raises CldrError —
+    never an English fallback; None for locales the package lacks."""
+    from .plural_rules import PluralRules  # local import: cldr → rbnf → plural_rules
+
+    record = _unit_record(unit, locale, form)
+    if record is None:
+        return None
+    patterns = record.get("patterns") or {}
+    category = PluralRules.category(count, locale)
+    pattern = patterns.get(category) or patterns.get("other")
+    if pattern is None:
+        raise CldrError(
+            f"no unit pattern for unit {unit!r} "
+            f"(category {category!r}, form {form!r})")
+    return pattern
+
+
+def unit_compound_pattern(kind: str, locale: str = "en-US",
+                          form: str = "long") -> str | None:
+    """The compound unit pattern for a form (rhoella#40): kind is "per",
+    "times", "power2" or "power3". A kind the form lacks raises
+    CldrError; None for locales the package lacks."""
+    form_key = _unit_form(form)
+    key = _resolve(locale, _unit_locales())
+    if key is None:
+        return None
+    compound = (_load_artifact(f"units/{key}.json").get("compound") or {}).get(form_key) or {}
+    pattern = compound.get(kind)
+    if pattern is None:
+        raise CldrError(
+            f"no compound unit pattern {kind!r} "
+            f"(available: {', '.join(compound)})")
+    return pattern
 
 
 def _grouping_sizes(pattern: str) -> dict:
