@@ -183,6 +183,31 @@ def number_symbols(locale: str) -> dict | None:
     return None if key is None else records[key]
 
 
+DISPLAY_KINDS = {
+    "language": "languages", "languages": "languages",
+    "script": "scripts", "scripts": "scripts",
+    "territory": "territories", "territories": "territories",
+}
+
+
+def display_name(code: str, locale: str = "en-US",
+                 kind: str = "language") -> str | None:
+    """The display name for a code (language, script or territory) in a
+    locale (rhoella#39): display_name("de", "fr") → "allemand". None for
+    a code or locale the package lacks — the locale-function fallback
+    law; an unknown kind raises the named error."""
+    table = DISPLAY_KINDS.get(kind)
+    if table is None:
+        raise CldrError(
+            f"unknown display-name kind {kind!r} (language, script, territory)")
+    keys = _artifact_locale_keys("display-names")
+    key = _resolve(locale, keys)
+    if key is None:
+        return None
+    entries = _load_artifact(f"display-names/{key}.json").get(table) or {}
+    return entries.get(code)
+
+
 def _grouping_sizes(pattern: str) -> dict:
     runs = [sum(1 for char in run if char in "#0") for run in pattern.split(".")[0].split(",")]
     secondary = runs[-2] if len(runs) > 1 and runs[-2] > 1 else None
