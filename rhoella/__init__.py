@@ -818,18 +818,32 @@ class _Budget:
             raise ResolutionError("too many placeables")
 
 
+_SELECTOR_NUMBER = re.compile(r"\A-?\d+(?:\.\d+)?\Z")
+
+
+def _selector_plural_category(value: str, locale: str) -> str | None:
+    """The CLDR plural category for a numeric selector value (an integer
+    or decimal string); None for anything else — a non-numeric selector
+    goes straight to the default arm."""
+    if not _SELECTOR_NUMBER.match(value):
+        return None
+    return PluralRules.category(value, locale)
+
+
 class _Formatter:
     """`messages` maps message ids to Message objects or
     [pattern_elements, {attr => elements}] pairs; `Bundle.format`
     provides its own resources to it, and `rhoella.format` wraps
     ad-hoc catalog values in the same shape."""
-
     def __init__(self, messages, variables, budget: _Budget | None = None,
-                 functions: dict | None = None):
+                 functions: dict | None = None, locale: str = "en-US"):
         self.messages = messages
         self.vars = dict(variables) if variables else {}
         self.budget = budget if budget is not None else _Budget()
         self.functions = functions if functions is not None else {}
+        # The bundle locale: the CLDR plural category source for the
+        # numeric SELECT arm (the reference's `locales.first`).
+        self.locale = locale
 
     def format_pattern(self, elements, stack) -> str:
         out = []
@@ -918,7 +932,7 @@ class _Formatter:
         bound = {name: self._render_arg(element, stack)
                  for name, element in named.items()}
         return _Formatter(self.messages, bound, self.budget,
-                          self.functions).format_pattern(
+                          self.functions, self.locale).format_pattern(
             _entry_pattern(entry), stack + [term_id])
 
     def _format_term_attr(self, term_id, attribute, args, stack) -> str:
@@ -940,7 +954,7 @@ class _Formatter:
         bound = {name: self._render_arg(element, stack)
                  for name, element in named.items()}
         return _Formatter(self.messages, bound, self.budget,
-                          self.functions).format_pattern(
+                          self.functions, self.locale).format_pattern(
             elements, stack + [cycle_key])
 
     def _format_function(self, name, args, stack) -> str:
@@ -965,9 +979,18 @@ class _Formatter:
     def _format_select(self, element, stack) -> str:
         _, selector, variants, default = element
         value = self._render_arg(selector, stack)
+        # Select matching mirrors the reference: exact string equality
+        # first; then a numeric selector value falls back to the CLDR
+        # plural category for the bundle locale ([one]/[other]-style
+        # keys); the default arm is mandatory and matches last.
         arm = next((pattern for key, pattern in variants if key == value),
-                   default)
-        return self.format_pattern(arm, stack)
+                   None)
+        if arm is None:
+            category = _selector_plural_category(value, self.locale)
+            if category is not None:
+                arm = next((pattern for key, pattern in variants
+                            if key == category), None)
+        return self.format_pattern(default if arm is None else arm, stack)
 
     def _render_arg(self, element, stack) -> str:
         tag = element[0]
@@ -985,13 +1008,16 @@ class _Formatter:
 
 
 class Bundle:
-    def __init__(self, functions: dict | None = None):
+    def __init__(self, functions: dict | None = None, locale: str = "en-US"):
         self.messages: dict[str, Message] = {}
         # The function registry: the ONLY source of function behavior —
         # an unregistered name keeps the ``{FN()}`` fallback. Starts as
         # a copy of Functions.DEFAULT; hosts add their own with
         # register().
         self.functions = functions if functions is not None else dict(Functions.DEFAULT)
+        # The bundle locale: the CLDR plural category source for the
+        # numeric SELECT arm.
+        self.locale = locale
 
     def register(self, name: str, callable_) -> "Bundle":
         """Register a function callable. Registered functions
@@ -1028,7 +1054,8 @@ class Bundle:
         # Direct attribute formatting starts a fresh resolution stack.
         stack = [] if attribute is not None else [message_id]
         return _Formatter(self.messages, variables,
-                          functions=self.functions).format_pattern(
+                          functions=self.functions,
+                          locale=self.locale).format_pattern(
             pattern, stack)
 
 
