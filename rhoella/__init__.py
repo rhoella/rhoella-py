@@ -1150,3 +1150,6 @@ from .rbnf import (Group as RbnfGroup, Rule as RbnfRule, RuleSet as RbnfRuleSet,
                    UnsupportedRuleError, tokenize as rbnf_tokenize)
 
 Cldr = _cldr_module
+
+# The UCA collation surface (rhoella#38) — the Rust core via PyO3.
+from .collation import collation_compare, collation_sort_key, set_cldr_data_dir
