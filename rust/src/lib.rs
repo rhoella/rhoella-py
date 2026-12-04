@@ -39,19 +39,22 @@ fn set_profiles_data_dir(path: &str) {
     rhoella::set_profiles_data_dir(std::path::Path::new(path));
 }
 
-/// The UCA sort key bytes for one string (the root collation).
+/// The UCA sort key bytes for one string under the locale's collation
+/// (root when `locale` is None) — the sealed tailoring resolved through
+/// the subtag ladder (rhoella#38).
 #[pyfunction]
-fn collation_sort_key(input: &str) -> PyResult<Vec<u8>> {
-    rhoella::cldr_data::collation_sort_key(input).map_err(|e| {
+fn collation_sort_key(input: &str, locale: Option<&str>) -> PyResult<Vec<u8>> {
+    rhoella::cldr_data::collation_sort_key(input, locale).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}: {}", e.kind(), e))
     })
 }
 
-/// Byte-level collation of two strings: -1 / 0 / 1 per the root table.
+/// Byte-level collation of two strings: -1 / 0 / 1 under the locale's
+/// collation (root when `locale` is None).
 #[pyfunction]
-fn collation_compare(a: &str, b: &str) -> PyResult<i8> {
+fn collation_compare(a: &str, b: &str, locale: Option<&str>) -> PyResult<i8> {
     use std::cmp::Ordering;
-    rhoella::cldr_data::collation_compare(a, b)
+    rhoella::cldr_data::collation_compare(a, b, locale)
         .map(|order| match order {
             Ordering::Less => -1,
             Ordering::Equal => 0,
