@@ -35,10 +35,117 @@ fn set_cldr_data_dir(path: &str) {
     rhoella::cldr_data::set_data_dir(Some(std::path::PathBuf::from(path)));
 }
 
+fn cldr_error(error: rhoella::FluentError) -> PyErr {
+    PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}: {}", error.kind(), error))
+}
+
+fn json_option(value: Option<serde_json::Value>) -> Option<String> {
+    value.map(|v| v.to_string())
+}
+
+#[pyfunction]
+fn cldr_release() -> PyResult<String> {
+    rhoella::cldr_data::release().map_err(cldr_error)
+}
+
+#[pyfunction]
+fn cldr_locales() -> PyResult<String> {
+    rhoella::cldr_data::locales()
+        .map(|locales| serde_json::Value::Array(
+            locales.into_iter().map(serde_json::Value::String).collect(),
+        ).to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn cldr_verify() -> PyResult<bool> {
+    rhoella::cldr_data::verify().map_err(cldr_error)
+}
+
+#[pyfunction]
+fn plural_rules(locale: &str, plural_type: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::plural_rules(locale, plural_type)
+        .map(|pairs| pairs.map(|pairs| {
+            let mut map = serde_json::Map::new();
+            for (key, value) in pairs {
+                map.insert(key, serde_json::Value::String(value));
+            }
+            serde_json::Value::Object(map).to_string()
+        }))
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn plural_category(number: &str, locale: &str, plural_type: &str) -> PyResult<String> {
+    rhoella::plural_category(number, locale, plural_type).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn calendar_symbols(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::calendar_symbols(locale).map(json_option).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn list_patterns() -> PyResult<String> {
+    rhoella::cldr_data::list_patterns().map(|v| v.to_string()).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn list(items: &str, locale: &str, conj: &str, style: &str) -> PyResult<String> {
+    let items: Vec<String> = serde_json::from_str(items)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("ParseError: {e}")))?;
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    rhoella::cldr_data::list(&refs, locale, conj, style).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn number_symbols(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::number_symbols(locale).map(json_option).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn number_format(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::number_format(locale).map(json_option).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn rbnf(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::rbnf(locale).map(json_option).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn display_name(code: &str, locale: &str, kind: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::display_name(code, locale, kind).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn spellout(number: i64, locale: &str, ruleset: &str) -> PyResult<String> {
+    rhoella::spellout(number as i128, locale, ruleset).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn ordinal(number: i64, locale: &str, ruleset: &str) -> PyResult<String> {
+    rhoella::ordinal(number as i128, locale, ruleset).map_err(cldr_error)
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(collation_sort_key, m)?)?;
     m.add_function(wrap_pyfunction!(collation_compare, m)?)?;
     m.add_function(wrap_pyfunction!(set_cldr_data_dir, m)?)?;
+    m.add_function(wrap_pyfunction!(cldr_release, m)?)?;
+    m.add_function(wrap_pyfunction!(cldr_locales, m)?)?;
+    m.add_function(wrap_pyfunction!(cldr_verify, m)?)?;
+    m.add_function(wrap_pyfunction!(plural_rules, m)?)?;
+    m.add_function(wrap_pyfunction!(plural_category, m)?)?;
+    m.add_function(wrap_pyfunction!(calendar_symbols, m)?)?;
+    m.add_function(wrap_pyfunction!(list_patterns, m)?)?;
+    m.add_function(wrap_pyfunction!(list, m)?)?;
+    m.add_function(wrap_pyfunction!(number_symbols, m)?)?;
+    m.add_function(wrap_pyfunction!(number_format, m)?)?;
+    m.add_function(wrap_pyfunction!(rbnf, m)?)?;
+    m.add_function(wrap_pyfunction!(display_name, m)?)?;
+    m.add_function(wrap_pyfunction!(spellout, m)?)?;
+    m.add_function(wrap_pyfunction!(ordinal, m)?)?;
     Ok(())
 }
