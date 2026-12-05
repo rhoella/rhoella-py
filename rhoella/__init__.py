@@ -1040,6 +1040,9 @@ class Bundle:
         # The bundle locale: the CLDR plural category source for the
         # numeric SELECT arm.
         self.locale = locale
+        self._sources: list[str] = []
+        self._native = None
+        self._native_disabled = not (functions is None and locale == "en-US")
 
     def register(self, name: str, callable_) -> "Bundle":
         """Register a function callable. Registered functions
@@ -1047,12 +1050,44 @@ class Bundle:
         callable receives the rendered positional arguments and named
         options (strings), and returns the rendered string."""
         self.functions[name] = callable_
+        # Host callables cannot cross the FFI boundary: the pure engine runs.
+        self._native_disabled = True
+        self._native = None
         return self
 
     def add_resource(self, source: str) -> "Bundle":
         for message in parse(source):
             self.messages[message.id] = message
+        self._sources.append(source)
+        native = self._ensure_native()
+        if native is not None:
+            native.add_resource(source)
         return self
+
+    def _ensure_native(self):
+        if self._native_disabled or not _native_active():
+            return None
+        if self._native is None:
+            try:
+                self._native = _NATIVE.NativeBundle()
+                for source in self._sources[:-1]:
+                    self._native.add_resource(source)
+            except (AttributeError, TypeError):
+                self._native_disabled = True
+                self._native = None
+        return self._native
+
+    @staticmethod
+    def _native_vars(variables: dict | None) -> dict | None:
+        out = {}
+        for key, value in (variables or {}).items():
+            if isinstance(value, str):
+                out[key] = value
+            elif isinstance(value, (int, float, bool)):
+                out[key] = str(value)
+            else:
+                return None
+        return out
 
     def format(self, message_id: str, variables: dict | None = None,
                attribute: str | None = None) -> str | None:
@@ -1061,6 +1096,17 @@ class Bundle:
         returns None — fluent.js and fluent-rs semantics. Unknown
         messages, unknown attributes and resolution errors still
         raise."""
+        if not self._native_disabled:
+            native = self._ensure_native()
+            native_vars = self._native_vars(variables)
+            if native is not None and native_vars is not None:
+                try:
+                    return native.format(message_id, _json.dumps(native_vars), attribute)
+                except RuntimeError as error:
+                    text = str(error)
+                    if text.startswith("CldrError"):
+                        raise CldrError(text) from None
+                    raise ResolutionError(text) from None
         message = self.messages.get(message_id)
         if message is None:
             raise ResolutionError(f"unknown message {message_id!r}")
