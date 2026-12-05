@@ -55,6 +55,28 @@ the line machine dropped.
 """
 from __future__ import annotations
 
+import json as _json
+import os as _os
+
+try:
+    from . import _native as _NATIVE
+except ImportError:
+    _NATIVE = None
+
+_NATIVE_READY = False
+
+
+def _native_active() -> bool:
+    return (_NATIVE is not None and _NATIVE_READY
+            and _os.environ.get("RHOELLA_ENGINE", "rust") != "ruby")
+
+
+def _native_call(function, *args):
+    try:
+        return function(*args)
+    except RuntimeError as error:
+        raise CldrError(str(error)) from None
+
 import re
 from dataclasses import dataclass, field
 
@@ -1090,6 +1112,10 @@ def spellout(number: int, locale: str = "en-US",
     addressable). Raises rhoella.CldrError for locales or rulesets the
     package lacks and for rule syntax beyond the evaluator's documented
     subset — never silently wrong."""
+    if not isinstance(number, int):
+        raise UnsupportedRuleError(f"not an integer: {number!r}")
+    if _native_active():
+        return _native_call(_NATIVE.spellout, number, locale, ruleset)
     return Cldr.spellout(number, locale=locale, ruleset=ruleset)
 
 
@@ -1098,12 +1124,19 @@ def ordinal(number: int, locale: str = "en-US",
     """The ordinal surface: rhoella.ordinal(1) → "first"; ja/zh
     ordinate forms come from their baked roles. `ruleset` selects a
     baked ruleset (default "spellout-ordinal", the citation ordinal)."""
+    if not isinstance(number, int):
+        raise UnsupportedRuleError(f"not an integer: {number!r}")
+    if _native_active():
+        return _native_call(_NATIVE.ordinal, number, locale, ruleset)
     return Cldr.ordinal(number, locale=locale, ruleset=ruleset)
 
 
 def calendar_symbols(locale: str) -> dict | None:
     """The gregorian calendar symbol tables for a locale: months, days,
     dayPeriods — wide/abbreviated contexts under their CLDR keys."""
+    if _native_active():
+        value = _NATIVE.calendar_symbols(locale)
+        return _json.loads(value) if value is not None else None
     return Cldr.calendar_symbols(locale)
 
 
@@ -1113,6 +1146,8 @@ def display_name(code: str, locale: str = "en-US",
     locale (rhoella#39): display_name("de", "fr") → "allemand". None for
     a code or locale the package lacks — the locale-function fallback
     law; an unknown kind raises CldrError."""
+    if _native_active():
+        return _native_call(_NATIVE.display_name, code, locale, kind)
     return Cldr.display_name(code, locale, kind=kind)
 
 
@@ -1122,6 +1157,9 @@ def number_symbols(locale: str) -> dict | None:
     decimal pattern — the per-locale symbol set number formatting
     needs (the plurimath surface). None for locales the package lacks;
     CldrError when no package is installed."""
+    if _native_active():
+        value = _NATIVE.number_symbols(locale)
+        return _json.loads(value) if value is not None else None
     return Cldr.number_symbols(locale)
 
 
@@ -1131,6 +1169,9 @@ def number_format(locale: str) -> dict | None:
     sizes read off it) with minimumGroupingDigits as an int — the l10n
     config the number renderer (plurimath) consumes. None for locales the
     package lacks; CldrError when no package is installed."""
+    if _native_active():
+        value = _NATIVE.number_format(locale)
+        return _json.loads(value) if value is not None else None
     return Cldr.number_format(locale)
 
 
@@ -1139,6 +1180,8 @@ def plural_category(number, locale: str = "en-US",
     """The CLDR plural category for a number in a locale (delegates to
     the package-fed evaluator behind the plural selectors). `type`
     selects the CLDR table: "cardinal" (default) or "ordinal"."""
+    if _native_active():
+        return _native_call(_NATIVE.plural_category, str(number), locale, type)
     return PluralRules.category(number, locale, type)
 
 
@@ -1146,6 +1189,8 @@ def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern
     (the host localizes; rhoella only joins)."""
+    if _native_active():
+        return _native_call(_NATIVE.list, _json.dumps([item for item in items]), locale, conj, style)
     return Cldr.list(items, locale=locale, conj=conj, style=style)
 
 
