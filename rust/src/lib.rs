@@ -149,6 +149,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(ordinal, m)?)?;
     m.add_function(wrap_pyfunction!(format_with_locale, m)?)?;
     m.add_function(wrap_pyfunction!(format_with_options, m)?)?;
+    m.add_class::<NativeBundle>()?;
     Ok(())
 }
 
@@ -200,4 +201,48 @@ fn format_with_options(
     let messages = parse_messages(messages_json)?;
     rhoella::format_with_options(pattern, &vars, &messages, locale, use_isolating)
         .map_err(cldr_error)
+}
+
+/// A stateful Fluent bundle over the Rust core (default registry).
+#[pyclass]
+struct NativeBundle {
+    inner: rhoella::Bundle,
+}
+
+#[pymethods]
+impl NativeBundle {
+    #[new]
+    fn new() -> Self {
+        Self {
+            inner: rhoella::Bundle::new(),
+        }
+    }
+
+    fn add_resource(&mut self, source: &str) -> PyResult<()> {
+        self.inner
+            .add_resource(source)
+            .map(|_| ())
+            .map_err(cldr_error)
+    }
+
+    #[pyo3(signature = (id, vars_json=None, attribute=None))]
+    fn format(
+        &self,
+        id: &str,
+        vars_json: Option<&str>,
+        attribute: Option<&str>,
+    ) -> PyResult<Option<String>> {
+        let vars: std::collections::HashMap<String, String> = match vars_json {
+            Some(json) => serde_json::from_str(json)
+                .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("ParseError: {e}")))?,
+            None => std::collections::HashMap::new(),
+        };
+        self.inner
+            .format(id, &vars, attribute)
+            .map_err(cldr_error)
+    }
+
+    fn set_locale(&mut self, locale: &str) {
+        self.inner.set_locale(locale);
+    }
 }
