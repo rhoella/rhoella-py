@@ -90,6 +90,15 @@ def load_cldr_data(path: str | os.PathLike) -> None:
     verify the seal eagerly (checksums over every artifact)."""
     set_cldr_data(_file_reader(os.fspath(path)))
     verify()
+    try:
+        from . import _native
+        _native.set_cldr_data_dir(os.fspath(path))
+        import sys
+        package = sys.modules.get(__name__.split(".")[0])
+        if package is not None:
+            package._NATIVE_READY = True
+    except ImportError:
+        pass
 
 
 def set_cldr_data(reader: Reader | None) -> None:
