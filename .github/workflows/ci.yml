@@ -47,3 +47,4 @@ jobs:
           python3 -m maturin build --release --manifest-path rust/Cargo.toml
           python3 -c "import zipfile, glob, shutil; w = glob.glob('rust/target/wheels/*.whl')[0]; z = zipfile.ZipFile(w); [shutil.copyfileobj(z.open(n), open(n, 'wb')) for n in z.namelist() if n.endswith('.so')]"
       - run: python3 test_collation.py
+      - run: python3 test_native_cldr.py
