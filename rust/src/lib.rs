@@ -147,5 +147,40 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(display_name, m)?)?;
     m.add_function(wrap_pyfunction!(spellout, m)?)?;
     m.add_function(wrap_pyfunction!(ordinal, m)?)?;
+    m.add_function(wrap_pyfunction!(format_with_locale, m)?)?;
     Ok(())
+}
+
+fn parse_messages(messages_json: &str) -> PyResult<std::collections::HashMap<String, rhoella::Message>> {
+    let raw: std::collections::HashMap<String, String> = serde_json::from_str(messages_json)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("ParseError: {e}")))?;
+    let mut resource = String::new();
+    for (id, value) in &raw {
+        resource.push_str(id);
+        resource.push_str(" = ");
+        let indented = value
+            .lines()
+            .enumerate()
+            .map(|(index, line)| if index == 0 { line.to_string() } else { format!("    {line}") })
+            .collect::<Vec<_>>()
+            .join("\n");
+        resource.push_str(&indented);
+        resource.push('\n');
+    }
+    let parsed = rhoella::parse(&resource).map_err(cldr_error)?;
+    Ok(parsed.into_iter().map(|message| (message.id.clone(), message)).collect())
+}
+
+/// Raw-pattern Fluent formatting with the host locale (rhoella 0.3.1).
+#[pyfunction]
+fn format_with_locale(
+    pattern: &str,
+    vars_json: &str,
+    messages_json: &str,
+    locale: &str,
+) -> PyResult<String> {
+    let vars: std::collections::HashMap<String, String> = serde_json::from_str(vars_json)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("ParseError: {e}")))?;
+    let messages = parse_messages(messages_json)?;
+    rhoella::format_with_locale(pattern, &vars, &messages, locale).map_err(cldr_error)
 }
