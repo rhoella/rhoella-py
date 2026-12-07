@@ -204,7 +204,7 @@ fn format_with_options(
 }
 
 /// A stateful Fluent bundle over the Rust core (default registry).
-#[pyclass]
+#[pyclass(unsendable)]
 struct NativeBundle {
     inner: rhoella::Bundle,
 }
