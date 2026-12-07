@@ -19,14 +19,14 @@ jobs:
       matrix:
         python-version: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Clone the testsuite (rhoella/rhoella-testsuite) at $TESTSUITE_REF
         run: |
           git clone https://github.com/rhoella/rhoella-testsuite.git ../rhoella-testsuite
           git -C ../rhoella-testsuite checkout --detach "$TESTSUITE_REF"
       - name: Verify the vendored testsuite matches the testsuite repo
         run: diff -r -x .git testsuite ../rhoella-testsuite
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python-version }}
       # The toolcache Pythons bundle no packages: the behavior fixtures
@@ -40,7 +40,7 @@ jobs:
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
       # maturin wheel) before its parity gate runs.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: python3 -m pip install maturin
       - name: Build the PyO3 native module
         run: |
