@@ -1248,8 +1248,39 @@ from .cldr import (CldrError, LIST_TYPES, load_cldr_data, set_cldr_data,
 from .plural_rules import PluralRules, RULES as PLURAL_RULES_OVERRIDE
 from .rbnf import (Group as RbnfGroup, Rule as RbnfRule, RuleSet as RbnfRuleSet,
                    UnsupportedRuleError, tokenize as rbnf_tokenize)
+from . import punctuation as _punctuation_module
+from .punctuation import (
+    PunctuationError,
+    canonical_json as punctuation_canonical_json,
+    locales as punctuation_locales,
+    profile as punctuation_profile,
+    profile_digest as punctuation_profile_digest,
+    variants as punctuation_variants,
+    verify as punctuation_verify,
+)
+
+
+def punctuation(locale: str, variant: str | None = None):
+    """The punctuation profile for a locale (rhoella#90): the
+    construct-typed l10n config — marks, terminator placement, nesting
+    by content, boundary-class spacing. ``variant`` selects one of the
+    locale's traditions; the default is the profile's own default
+    variant. Raises rhoella.PunctuationError for a locale or variant the
+    profiles lack, naming what is available. Config only: the renderer
+    realizes the text."""
+    return punctuation_profile(locale, variant)
+
 
 Cldr = _cldr_module
 
 # The UCA collation surface (rhoella#38) — the Rust core via PyO3.
 from .collation import collation_compare, collation_sort_key, set_cldr_data_dir
+from .punctuation import (
+    PunctuationError,
+    canonical_json as punctuation_canonical_json,
+    locales as punctuation_locales,
+    profile as punctuation_profile,
+    profile_digest as punctuation_profile_digest,
+    variants as punctuation_variants,
+    verify as punctuation_verify,
+)
