@@ -358,26 +358,81 @@ def _merge_adjacent_text(elements):
     """Adjacent literal text — including two adjacent string literals
     each carrying half of a UTF-16 surrogate pair — concatenates.
     Code units accumulate across the run and decode once at the
-    boundary, so the straddling pair recombines."""
+    boundary, so the straddling pair recombines.
+
+    The run records which segments came from string literals
+    ([char_start, char_len, literal] triples in decoded-char space — a
+    pair straddling a text↔literal boundary belongs to the span it
+    starts in): the bundle transform applies to text spans only, never
+    to the literal ones."""
     merged: list = []
     units: list[int] | None = None
+    spans: list | None = None
+
+    def flush():
+        nonlocal units, spans
+        if units is None:
+            return
+        decoded, mapping = _decode_units_with_map(units)
+        if spans is None or (len(spans) == 1 and not spans[0][2]):
+            merged.append(("text", decoded))
+        elif len(spans) == 1 and spans[0][2]:
+            merged.append(("text", decoded, [[0, len(decoded), True]]))
+        else:
+            char_spans = []
+            for u_start, u_len, literal in spans:
+                d_start = mapping[u_start]
+                d_end = mapping[u_start + u_len - 1] + 1
+                char_spans.append([d_start, d_end - d_start, literal])
+            merged.append(("text", decoded, char_spans))
+        units = None
+        spans = None
+
     for element in elements:
         if element[0] == "text":
             if units is None:
                 units = []
+                spans = []
+            start = len(units)
             units.extend(ord(c) for c in element[1])
+            spans.append([start, len(units) - start, False])
         elif element[0] == "units":
             if units is None:
                 units = []
+                spans = []
+            start = len(units)
             units.extend(element[1])
+            spans.append([start, len(element[1]), True])
         else:
-            if units is not None:
-                merged.append(("text", _decode_units(units)))
-                units = None
+            flush()
             merged.append(element)
-    if units is not None:
-        merged.append(("text", _decode_units(units)))
+    flush()
     return merged
+
+
+def _decode_units_with_map(units: list[int]) -> tuple[str, list[int]]:
+    out: list[str] = []
+    mapping: list[int] = []
+    i = 0
+    while i < len(units):
+        code = units[i]
+        if 0xD800 <= code <= 0xDBFF and i + 1 < len(units) and \
+                0xDC00 <= units[i + 1] <= 0xDFFF:
+            out.append(chr(0x10000 + ((code - 0xD800) << 10) +
+                           (units[i + 1] - 0xDC00)))
+            mapping += [len(out) - 1, len(out) - 1]
+            i += 2
+        elif 0xD800 <= code <= 0xDFFF or code > 0x10FFFF:
+            # Lone surrogates and out-of-range code points decode to
+            # U+FFFD (a raw \U escape can exceed the Unicode range).
+            out.append("\ufffd")
+            mapping.append(len(out) - 1)
+            i += 1
+        else:
+            out.append(chr(code))
+            mapping.append(len(out) - 1)
+            i += 1
+    return "".join(out), mapping
 
 
 def _decode_units(units: list[int]) -> str:
@@ -858,7 +913,8 @@ class _Formatter:
     provides its own resources to it, and `rhoella.format` wraps
     ad-hoc catalog values in the same shape."""
     def __init__(self, messages, variables, budget: _Budget | None = None,
-                 functions: dict | None = None, locale: str = "en-US"):
+                 functions: dict | None = None, locale: str = "en-US",
+                 transform=None):
         self.messages = messages
         self.vars = dict(variables) if variables else {}
         self.budget = budget if budget is not None else _Budget()
@@ -866,13 +922,37 @@ class _Formatter:
         # The bundle locale: the CLDR plural category source for the
         # numeric SELECT arm (the reference's `locales.first`).
         self.locale = locale
+        # The bundle-level transform (fluent-rs's transform option): a
+        # callable applied to the pattern's TEXT — never to string
+        # literals, number literals, variables, function results or
+        # variant keys. A merged run carrying literal segments
+        # transforms only its text spans.
+        self.transform = transform
+
+    def _apply_transform(self, text, spans=None):
+        if self.transform is None:
+            return text
+        if spans is None:
+            return self.transform(text)
+        out = []
+        pos = 0
+        for start, length, literal in spans:
+            if start > pos:
+                out.append(text[pos:start])
+            slice_ = text[start:start + length]
+            out.append(slice_ if literal else self.transform(slice_))
+            pos = start + length
+        if pos < len(text):
+            out.append(text[pos:])
+        return "".join(out)
 
     def format_pattern(self, elements, stack) -> str:
         out = []
         for element in elements:
             tag = element[0]
             if tag == "text":
-                out.append(element[1])
+                out.append(self._apply_transform(element[1],
+                                                 element[2] if len(element) > 2 else None))
             elif tag == "units":
                 out.append(_decode_units(element[1]))
             elif tag == "var":
@@ -1030,7 +1110,8 @@ class _Formatter:
 
 
 class Bundle:
-    def __init__(self, functions: dict | None = None, locale: str = "en-US"):
+    def __init__(self, functions: dict | None = None, locale: str = "en-US",
+                 transform=None):
         self.messages: dict[str, Message] = {}
         # The function registry: the ONLY source of function behavior —
         # an unregistered name keeps the ``{FN()}`` fallback. Starts as
@@ -1040,9 +1121,15 @@ class Bundle:
         # The bundle locale: the CLDR plural category source for the
         # numeric SELECT arm.
         self.locale = locale
+        # The bundle-level transform (fluent-rs's transform option): a
+        # callable applied to the pattern's TEXT — never to string
+        # literals, number literals, variables, function results or
+        # variant keys.
+        self.transform = transform
         self._sources: list[str] = []
         self._native = None
-        self._native_disabled = not (functions is None and locale == "en-US")
+        self._native_disabled = not (functions is None and locale == "en-US"
+                                     and transform is None)
 
     def register(self, name: str, callable_) -> "Bundle":
         """Register a function callable. Registered functions
@@ -1123,7 +1210,8 @@ class Bundle:
         stack = [] if attribute is not None else [message_id]
         return _Formatter(self.messages, variables,
                           functions=self.functions,
-                          locale=self.locale).format_pattern(
+                          locale=self.locale,
+                          transform=self.transform).format_pattern(
             pattern, stack)
 
 

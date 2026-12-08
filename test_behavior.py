@@ -35,7 +35,6 @@ load_cldr_data(ROOT / "fixtures" / "cldr")
 # * functions_runtime — requires REGISTERED builtins (IDENTITY, NUMBER,
 #   CONCAT); rhoella registers none
 # * isolating — U+2068/U+2069 placeable isolation
-# * transform — case transform function
 # * bomb — partial render + TooManyPlaceables error shape (rhoella
 #   bounds placeables by raising)
 # * context — bundle API surface (hasMessage, Overriding errors)
@@ -47,7 +46,6 @@ load_cldr_data(ROOT / "fixtures" / "cldr")
 SKIPPED_SUITES = [
     "functions_runtime",
     "isolating",
-    "transform",
     "bomb",
     "context",
     "values_format",
@@ -66,6 +64,16 @@ BUILTIN_SKIP_MARKERS = [
     "accepts function calls",
     "the arity",
 ]
+
+# fluent-rs's test harness maps a bundle config's named transform to a
+# probe: the suite's "example" transform replaces every lowercase 'a'
+# with 'A'. The transform applies to text elements only — never to
+# string literals, number literals, variables, function results or
+# variant keys (the merged run's literal spans gate it).
+TRANSFORM_PROBES = {
+    "example": lambda text: text.replace("a", "A"),
+}
+
 
 # Upstream divergence: a direct format of a no-value message raises in
 # the minimal engine, returns null in fluent.js, and renders "Foo" in
@@ -126,7 +134,8 @@ def run_behavior():
                     # fresh bundle — the suite-level resources plus the
                     # test's own; the fixture's effective bundle config
                     # drives the plural-category locale.
-                    bundle = Bundle(locale=locales[0])
+                    bundle = Bundle(locale=locales[0],
+                                    transform=TRANSFORM_PROBES.get(config.get("transform")))
                     for resource in ((leaf.get("resources") or [])
                                      + (test.get("resources") or [])):
                         bundle = bundle.add_resource(resource["source"])
