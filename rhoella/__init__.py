@@ -1348,15 +1348,18 @@ from .punctuation import (
 )
 
 
-def punctuation(locale: str, variant: str | None = None):
+def punctuation(locale: str, variant: str | None = None, overrides: dict | None = None):
     """The punctuation profile for a locale (rhoella#90): the
     construct-typed l10n config — marks, terminator placement, nesting
     by content, boundary-class spacing. ``variant`` selects one of the
     locale's traditions; the default is the profile's own default
-    variant. Raises rhoella.PunctuationError for a locale or variant the
-    profiles lack, naming what is available. Config only: the renderer
-    realizes the text."""
-    return punctuation_profile(locale, variant)
+    variant. ``overrides`` (rhoella#103) is the document override tier —
+    the FOURTH provenance tier: a String names a whole form from the
+    construct's own forms map, an object merges structurally, and
+    anything else is the loud miss. Raises rhoella.PunctuationError for
+    a locale or variant the profiles lack, naming what is available.
+    Config only: the renderer realizes the text."""
+    return punctuation_profile(locale, variant, overrides)
 
 
 Cldr = _cldr_module

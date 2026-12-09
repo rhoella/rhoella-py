@@ -99,6 +99,7 @@ def _load_profile(locale: str) -> types.MappingProxyType:
         )
     data = json.loads(raw.decode("utf-8"))
     _validate(data, locale)
+    _materialize(data)
     frozen = _freeze(data)
     _profiles[locale] = frozen
     return frozen
@@ -109,6 +110,17 @@ def _validate(data: dict, locale: str) -> None:
         raise PunctuationError(f"profile {locale!r} does not carry schema {SCHEMA!r}")
     if data.get("locale") != locale:
         raise PunctuationError(f"profile {locale!r} does not name its own locale")
+    language_code = data.get("languageCode")
+    script_code = data.get("scriptCode")
+    if not language_code:
+        raise PunctuationError(f"profile {locale!r} carries no languageCode")
+    if not script_code:
+        raise PunctuationError(f"profile {locale!r} carries no scriptCode")
+    if not locale.startswith(f"{language_code}-{script_code}"):
+        raise PunctuationError(
+            f"profile {locale!r} does not start with its own identity "
+            f"{language_code}-{script_code}"
+        )
     variants = data.get("variants")
     if not isinstance(variants, dict) or not variants:
         raise PunctuationError(f"profile {locale!r} carries no variants")
@@ -136,6 +148,97 @@ def _freeze(value):
     return value
 
 
+def _legacy_map() -> dict[str, str]:
+    """The seal's legacy map (rhoella#102): legacy tags convert WHOLE,
+    with a loud warning — a Hant tag can never inherit the Simplified
+    mapping."""
+    return _family_manifest().get("legacy", {})
+
+
+def _materialize(data: dict) -> dict:
+    """A construct that declares named alternatives (default_form + forms,
+    the 甲式/乙式 shape) materializes its DEFAULT form onto the construct:
+    every construct carries its active shape directly, ``selected_form``
+    records the choice for the override tier (rhoella#103), and the forms
+    map survives beside it for the override validation."""
+    for variant in (data.get("variants") or {}).values():
+        constructs = variant.get("constructs") or {}
+        for name, construct in list(constructs.items()):
+            if not isinstance(construct, dict):
+                continue  # forbidden_marks/unused_marks are plain lists
+            forms = construct.get("forms")
+            fallback = construct.get("default_form")
+            if not isinstance(forms, dict) or not fallback:
+                continue
+            selected = forms.get(fallback)
+            if selected is None:
+                raise PunctuationError(
+                    f"construct {name!r} names default form {fallback!r}, "
+                    "which its forms do not carry"
+                )
+            merged = {k: v for k, v in construct.items() if k != "forms"}
+            merged.update(selected)
+            merged["selected_form"] = fallback
+            merged["forms"] = forms
+            constructs[name] = merged
+    return data
+
+
+def _language_aliases() -> dict[str, str]:
+    """The language-level alias: a BCP-47 primary tag (ja, zh, en) to the
+    profile's ISO 639-2/3 languageCode, read off the verified profiles."""
+    aliases: dict[str, str] = {}
+    for locale in _family_manifest().get("profiles", {}):
+        profile = _load_profile(locale)
+        language_code = profile.get("languageCode", locale)
+        for tag in profile.get("aliases", ()):
+            primary = tag.replace("_", "-").split("-")[0]
+            aliases.setdefault(primary, language_code)
+        primary = locale.split("-")[0]
+        aliases.setdefault(primary, language_code)
+    return aliases
+
+
+def _structured_match(request: str) -> str | None:
+    tags = request.split("-")
+    language = tags[0] if tags else None
+    if not language:
+        return None
+    script = next((t for t in tags[1:] if len(t) == 4), None)  # ISO 15924
+    country = next(
+        (t for t in tags[1:] if len(t) == 2 or (len(t) == 3 and t.isdigit())), None
+    )
+
+    wanted_language = _language_aliases().get(language)
+    if not wanted_language:
+        return None
+
+    candidates = [
+        key
+        for key in _family_manifest().get("profiles", {})
+        if _load_profile(key).get("languageCode") == wanted_language
+    ]
+    if script:
+        candidates = [
+            key for key in candidates
+            if _load_profile(key).get("scriptCode") == script
+        ]
+    if not candidates:
+        return None
+
+    if country:
+        for key in candidates:
+            if _load_profile(key).get("countryCode") == country:
+                return key
+
+    if script is None:
+        scripts = {_load_profile(key).get("scriptCode") for key in candidates}
+        if len(scripts) == 1 and len(candidates) == 1:
+            return candidates[0]
+
+    return None  # ambiguous: the script or the region is undecidable
+
+
 def _aliases() -> dict[str, str]:
     aliases: dict[str, str] = {}
     for locale in _family_manifest().get("profiles", {}):
@@ -145,18 +248,22 @@ def _aliases() -> dict[str, str]:
 
 
 def _resolve(locale: str) -> str | None:
-    tags = locale.replace("_", "-").split("-")
-    aliases: dict[str, str] | None = None
-    while tags:
-        candidate = "-".join(tags)
-        if candidate in _family_manifest().get("profiles", {}):
-            return candidate
-        if aliases is None:
-            aliases = _aliases()
-        if candidate in aliases:
-            return aliases[candidate]
-        tags.pop()
-    return None
+    key = locale.replace("_", "-")
+    if key in _family_manifest().get("profiles", {}):
+        return key
+
+    legacy = _legacy_map().get(key)
+    if legacy:
+        import sys
+
+        print(
+            f"rhoella: the punctuation profile {key!r} is legacy — "
+            f"resolve {legacy!r} instead (the seal's legacy map)",
+            file=sys.stderr,
+        )
+        return legacy
+
+    return _structured_match(key)
 
 
 def _resolved(locale: str) -> str:
@@ -179,11 +286,70 @@ def variants(locale: str) -> list[str]:
     return list(_load_profile(_resolved(locale)).get("variants", {}))
 
 
-def profile(locale: str, variant: str | None = None) -> types.MappingProxyType:
+def _deep_merge(base: dict, override: dict) -> dict:
+    out = dict(base)
+    for key, value in override.items():
+        existing = out.get(key)
+        out[key] = (
+            _deep_merge(existing, value)
+            if isinstance(existing, dict) and isinstance(value, dict)
+            else value
+        )
+    return out
+
+
+def _resolve_overrides(variant: dict, overrides: dict, key: str, name: str) -> dict:
+    """The override resolution (rhoella#103): a String selects a whole
+    form from the construct's own forms map; an object merges
+    structurally; anything else is the loud miss."""
+    out: dict = {}
+    for construct, value in overrides.items():
+        if construct not in CONSTRUCTS:
+            raise PunctuationError(
+                f"override {construct!r} for {key}/{name} names no construct "
+                f"(the inventory carries: {', '.join(CONSTRUCTS)})"
+            )
+        construct_data = (variant.get("constructs") or {}).get(construct) or {}
+        forms = construct_data.get("forms")
+        if isinstance(value, str):
+            if not isinstance(forms, dict) and not isinstance(forms, types.MappingProxyType):
+                raise PunctuationError(
+                    f"override {construct!r} for {key}/{name} names no form the profile "
+                    f"carries (forms: none)"
+                )
+            if not isinstance(forms, dict) and not isinstance(forms, types.MappingProxyType):
+                pass
+            if value not in forms:
+                raise PunctuationError(
+                    f"override {construct!r} for {key}/{name} names no form the profile "
+                    f"carries (forms: {', '.join(forms) if isinstance(forms, dict) else 'none'})"
+                )
+            merged = {
+                k: v for k, v in construct_data.items() if k not in ("forms", "default_form")
+            }
+            merged.update(forms[value])
+            merged["selected_form"] = value
+            merged["forms"] = forms
+            out[construct] = merged
+        elif isinstance(value, dict):
+            out[construct] = _deep_merge(construct_data, value)
+        else:
+            raise PunctuationError(
+                f"override {construct!r} for {key}/{name} is {value!r} — name a form the "
+                "profile carries or merge a structure; the profile does not accept prose"
+            )
+    return out
+
+
+def profile(locale: str, variant: str | None = None,
+            overrides: dict | None = None) -> types.MappingProxyType:
     """The profile for a locale and optional variant — the locale's
-    default variant by default. Config data only; the renderer realizes
-    the text. The returned mapping is immutable, like the reference's
-    deep-frozen hash."""
+    default variant by default. ``overrides`` (rhoella#103) is the
+    document override tier: a String names a whole form from the
+    construct's own forms map, an object merges structurally, and
+    anything else is the loud miss. Config data only; the renderer
+    realizes the text. The returned mapping is immutable, like the
+    reference's deep-frozen hash."""
     key = _resolved(locale)
     data = _load_profile(key)
     variants_ = data.get("variants", {})
@@ -193,7 +359,14 @@ def profile(locale: str, variant: str | None = None) -> types.MappingProxyType:
             f"no punctuation variant {name!r} for {key!r} "
             f"(carries: {', '.join(variants_)})"
         )
-    return variants_[name]
+    found = variants_[name]
+    if not overrides:
+        return found
+    resolved = _resolve_overrides(found, overrides, key, name)
+    constructs = _deep_merge(dict(found.get("constructs") or {}), resolved)
+    merged = dict(found)
+    merged["constructs"] = constructs
+    return _freeze(merged)
 
 
 def verify() -> bool:

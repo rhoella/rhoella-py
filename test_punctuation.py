@@ -51,7 +51,10 @@ def test_verify_and_profile_set():
 
 
 def test_bundled_family_matches_the_suite_snapshot():
-    for file in ["manifest.json", "ja.json", "zh-CN.json"]:
+    for file in [
+        "manifest.json", "jpn-Jpan.json", "zho-Hans.json", "eng-Latn.json",
+        "zho-Hant-TW.json", "zho-Hant-HK.json",
+    ]:
         embedded = (DATA_DIR / file).read_text(encoding="utf-8")
         vendored = (ROOT / "testsuite/semantics/resources/punctuation" / file).read_text(encoding="utf-8")
         assert embedded == vendored, f"{file}: the bundled family drifted from the suite snapshot"
