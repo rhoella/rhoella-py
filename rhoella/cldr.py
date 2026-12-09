@@ -44,6 +44,7 @@ _reader: Reader | None = None
 _manifest: dict | None = None
 _artifacts: dict[str, Any] = {}
 _calendar_locales: list[str] | None = None
+_delimiter_locales: list[str] | None = None
 _list_locales: list[str] | None = None
 _rbnf_locales: list[str] | None = None
 
@@ -295,11 +296,29 @@ def verify() -> bool:
     return True
 
 
+def delimiters(locale: str) -> dict | None:
+    """The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
+    quotation_start/end and alternate_quotation_start/end — the
+    punctuation profiles' quotes basis. None for locales the package
+    lacks — the fallback law."""
+    key = _resolve(locale, delimiter_locales())
+    if not key:
+        return None
+    return _load_artifact(f"delimiters/{key}.json")["delimiters"]
+
+
 def calendar_locales() -> list:
     global _calendar_locales
     if _calendar_locales is None:
         _calendar_locales = _artifact_locale_keys("calendars")
     return _calendar_locales
+
+
+def delimiter_locales() -> list:
+    global _delimiter_locales
+    if _delimiter_locales is None:
+        _delimiter_locales = _artifact_locale_keys("delimiters")
+    return _delimiter_locales
 
 
 def list_locales() -> list:

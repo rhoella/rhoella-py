@@ -1265,6 +1265,14 @@ def ordinal(number: int, locale: str = "en-US",
     return Cldr.ordinal(number, locale=locale, ruleset=ruleset)
 
 
+def delimiters(locale: str) -> dict | None:
+    """The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
+    quotation_start/end and alternate_quotation_start/end — the
+    punctuation profiles' quotes basis. None for locales the package
+    lacks — the fallback law."""
+    return _cldr_delimiters(locale)
+
+
 def calendar_symbols(locale: str) -> dict | None:
     """The gregorian calendar symbol tables for a locale: months, days,
     dayPeriods — wide/abbreviated contexts under their CLDR keys."""
@@ -1333,6 +1341,7 @@ def list(items, locale: str = "en-US", conj: str = "and",
 from . import cldr as _cldr_module
 from .cldr import (CldrError, LIST_TYPES, load_cldr_data, set_cldr_data,
                    clear_cldr_data)
+from .cldr import delimiters as _cldr_delimiters
 from .plural_rules import PluralRules, RULES as PLURAL_RULES_OVERRIDE
 from .rbnf import (Group as RbnfGroup, Rule as RbnfRule, RuleSet as RbnfRuleSet,
                    UnsupportedRuleError, tokenize as rbnf_tokenize)
