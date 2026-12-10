@@ -239,14 +239,6 @@ def _structured_match(request: str) -> str | None:
     return None  # ambiguous: the script or the region is undecidable
 
 
-def _aliases() -> dict[str, str]:
-    aliases: dict[str, str] = {}
-    for locale in _family_manifest().get("profiles", {}):
-        for tag in _load_profile(locale).get("aliases", ()):
-            aliases[tag] = locale
-    return aliases
-
-
 def _resolve(locale: str) -> str | None:
     key = locale.replace("_", "-")
     if key in _family_manifest().get("profiles", {}):
