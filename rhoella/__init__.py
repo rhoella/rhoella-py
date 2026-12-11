@@ -322,6 +322,14 @@ class Functions:
     }
 
 
+def _context(raw: str, pos: int) -> str:
+    """The reference's error context: `@raw[[pos - 10, 0].max, 20]` —
+    ten characters back from the position, twenty forward — rendered
+    the way String#inspect renders it (double-quoted)."""
+    start = max(pos - 10, 0)
+    return _json.dumps(raw[start:start + 20], ensure_ascii=False)
+
+
 def _is_blank(line: str) -> bool:
     return not line.strip(BLANK_CHARS)
 
@@ -469,7 +477,7 @@ def _parse_placeable(raw: str, pos: int, stop: str | None):
         inner, pos = _parse_placeable(raw, pos + 1, stop)
         pos = _skip_placeable_spaces(raw, pos)
         if pos >= len(raw) or raw[pos] != "}":
-            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
         return inner, pos + 1
     if pos < len(raw) and raw[pos] == '"':
         element, pos = _parse_string_literal(raw, pos, skip_close=True)
@@ -477,7 +485,7 @@ def _parse_placeable(raw: str, pos: int, stop: str | None):
         if raw[pos:pos + 2] == "->":
             return _parse_select(raw, pos + 2, element, stop)
         if pos >= len(raw) or raw[pos] != "}":
-            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
         return element, pos + 1
     if pos < len(raw) and raw[pos] in "0123456789-":
         number = NUMBER.match(raw, pos)
@@ -487,24 +495,24 @@ def _parse_placeable(raw: str, pos: int, stop: str | None):
             if raw[pos:pos + 2] == "->":
                 return _parse_select(raw, pos + 2, element, stop)
             if pos >= len(raw) or raw[pos] != "}":
-                raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+                raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
             return element, pos + 1
     if pos < len(raw) and raw[pos] == "$":
         pos += 1
         match = IDENT.match(raw, pos)
         if not match:
-            raise ParseError(f"identifier expected near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"identifier expected at {_context(raw, pos)}")
         name = match.group(0)
         pos = _skip_placeable_spaces(raw, match.end())
         if raw[pos:pos + 2] == "->":
             return _parse_select(raw, pos + 2, ("var", name), stop)
         if pos >= len(raw) or raw[pos] != "}":
-            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
         return ("var", name), pos + 1
     match = IDENT.match(raw, pos)
     if match:
         return _parse_reference(raw, match.end(), match.group(0), stop)
-    raise ParseError(f"unsupported placeable near {raw[pos:pos + 12]!r}")
+    raise ParseError(f"unsupported placeable at {_context(raw, pos)}")
 
 
 def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
@@ -518,7 +526,7 @@ def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
         pos += 1
         match = IDENT.match(raw, pos)
         if not match:
-            raise ParseError(f"identifier expected near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"identifier expected at {_context(raw, pos)}")
         attribute = match.group(0)
         pos = match.end()
     pos = _skip_placeable_spaces(raw, pos)
@@ -538,7 +546,7 @@ def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
             return _parse_select(raw, pos + 2,
                                  ("term_attr", name, attribute, args), stop)
         if pos >= len(raw) or raw[pos] != "}":
-            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
         element = (("term_attr", name, attribute, args) if attribute
                    else ("term_ref", name, args))
         return element, pos + 1
@@ -550,7 +558,7 @@ def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
         if raw[pos:pos + 2] == "->":
             return _parse_select(raw, pos + 2, ("func_ref", name, args), stop)
         if pos >= len(raw) or raw[pos] != "}":
-            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
         return ("func_ref", name, args), pos + 1
     # Message callees are junk per the grammar.
     if has_call:
@@ -561,7 +569,7 @@ def _parse_reference(raw: str, pos: int, name: str, stop: str | None):
                    else ("message_ref", name))
         return _parse_select(raw, pos + 2, element, stop)
     if pos >= len(raw) or raw[pos] != "}":
-        raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+        raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
     element = (("message_attr", name, attribute) if attribute
                else ("message_ref", name))
     return element, pos + 1
@@ -571,7 +579,7 @@ def _parse_call_arguments(raw: str, pos: int):
     """CallArguments := "(" (positional | named)* ")" — returns
     ({"named": {...}, "positional": [...]}, pos)."""
     if pos >= len(raw) or raw[pos] != "(":
-        raise ParseError(f"expected ( near {raw[pos:pos + 12]!r}")
+        raise ParseError(f"expected \"(\" at {_context(raw, pos)}")
     pos += 1
     named: dict = {}
     positional: list = []
@@ -592,7 +600,7 @@ def _parse_call_arguments(raw: str, pos: int):
             pos += 1
         elif pos >= len(raw) or raw[pos] != ")":
             raise ParseError(
-                f"expected , or ) in call arguments near {raw[pos:pos + 12]!r}")
+                f"expected , or ) in call arguments at {_context(raw, pos)}")
     return {"named": named, "positional": positional}, pos + 1
 
 
@@ -611,7 +619,7 @@ def _parse_arg_expression(raw: str, pos: int):
         pos += 1
         match = IDENT.match(raw, pos)
         if not match:
-            raise ParseError(f"identifier expected near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"identifier expected at {_context(raw, pos)}")
         return ("var", match.group(0)), match.end()
     match = IDENT.match(raw, pos)
     if match:
@@ -627,10 +635,10 @@ def _parse_arg_expression(raw: str, pos: int):
             pos += 1
             attr = IDENT.match(raw, pos)
             if not attr:
-                raise ParseError(f"identifier expected near {raw[pos:pos + 12]!r}")
+                raise ParseError(f"identifier expected at {_context(raw, pos)}")
             return ("message_attr", name, attr.group(0)), attr.end()
         return ("message_ref", name), pos
-    raise ParseError(f"unsupported argument near {raw[pos:pos + 12]!r}")
+    raise ParseError(f"unsupported argument at {_context(raw, pos)}")
 
 
 def _parse_string_literal(raw: str, pos: int, skip_close: bool):
@@ -672,7 +680,7 @@ def _parse_string_literal(raw: str, pos: int, skip_close: bool):
     pos = _skip_placeable_spaces(raw, pos)
     if not skip_close:
         if pos >= len(raw) or raw[pos] != "}":
-            raise ParseError(f"expected }} near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"expected \"}}\" at {_context(raw, pos)}")
         pos += 1
     return ("units", units), pos
 
@@ -688,7 +696,7 @@ def _parse_select(raw: str, pos: int, selector, stop):
         if default_arm:
             pos += 1
         if pos >= len(raw) or raw[pos] != "[":
-            raise ParseError(f"selector arm expected near {raw[pos:pos + 12]!r}")
+            raise ParseError(f"selector arm expected at {_context(raw, pos)}")
         close = raw.find("]", pos + 1)
         if close < 0:
             raise ParseError("unclosed arm key")

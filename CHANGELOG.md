@@ -4,6 +4,12 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.11](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.11) — 2026-12-12
+
+The parse errors carry the reference's wording and window: every positional message says `at` where this leg said `near`, the expected-character message carries the inspect form (`expected "}"`), and the context is the reference's window — ten characters back from the position, twenty forward, double-quoted — where this leg printed a forward-only twelve-character single-quoted slice. Day-one port drift the class-only error vectors could not see (rhoella-rs#35 found it through the Ruby gem's native lane). The PyO3 crate moves from rhoella 0.3.9 to **0.3.13**, so the native lane carries the same fix (and the core's single-pass parse).
+
+The gate: `test_parse_errors.py` consumes the new `parse-errors.json` vectors (rhoella-testsuite **v0.1.12**) — 40 raw-pattern cases with the reference's exact error text and the argument-grammar value cases; CI runs it.
+
 ## [v0.3.10](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.10) — 2026-12-11
 
 The audit corrections wave: the bundled `punctuation_profiles/` carries the 2026-12-11 source audit's four profile corrections — the deu separator's fabricated DIN section number removed, the deu number-grouping note recording DIN's spaces-for-quantities / points-for-money practice beside the CLDR point, the est profile dropping the false engine-overlay baseline (no i18n-et exists; prescribed from ÕS/EKI), and the rus quote note carrying the Rules § 193 handwritten-vs-printed nuance. Vendors the testsuite snapshot v0.1.11; no API change.
