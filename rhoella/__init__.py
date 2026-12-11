@@ -597,8 +597,9 @@ def _parse_call_arguments(raw: str, pos: int):
 
 
 def _parse_arg_expression(raw: str, pos: int):
-    """Argument values: string/number literals, variables and
-    references — parsed to the same element shape as placeables."""
+    """Argument values: string/number literals, variables, references,
+    member references and nested function calls — parsed to the same
+    element shape as placeables."""
     pos = _skip_placeable_spaces(raw, pos)
     if pos < len(raw) and raw[pos] == '"':
         return _parse_string_literal(raw, pos, skip_close=True)
@@ -614,7 +615,21 @@ def _parse_arg_expression(raw: str, pos: int):
         return ("var", match.group(0)), match.end()
     match = IDENT.match(raw, pos)
     if match:
-        return ("message_ref", match.group(0)), match.end()
+        name = match.group(0)
+        pos = match.end()
+        # Function calls nest in arguments ({ IDENTITY(IDENTITY(1)) });
+        # member references resolve ({ IDENTITY(foo.attr) }); a
+        # lowercase callee with parentheses stays junk via the caller.
+        if UPPERCASE.match(name) and pos < len(raw) and raw[pos] == "(":
+            args, pos = _parse_call_arguments(raw, pos)
+            return ("func_ref", name, args), pos
+        if pos < len(raw) and raw[pos] == ".":
+            pos += 1
+            attr = IDENT.match(raw, pos)
+            if not attr:
+                raise ParseError(f"identifier expected near {raw[pos:pos + 12]!r}")
+            return ("message_attr", name, attr.group(0)), attr.end()
+        return ("message_ref", name), pos
     raise ParseError(f"unsupported argument near {raw[pos:pos + 12]!r}")
 
 
@@ -737,23 +752,31 @@ def _parse_section(lines: list[str]) -> list:
     return elements
 
 
-def _build(block: _Block) -> Message | None:
-    """A block closes into a Message when its joined patterns parse;
-    a pattern that fails to parse is junk — the entry is dropped and
-    parsing continues. An attributes-only message has no value
-    (upstream NoValue)."""
+def _build(block: _Block, errors: list) -> Message | None:
+    """A block closes into a Message; junk (a value that fails to parse)
+    drops the entry, a broken ATTRIBUTE drops just that attribute
+    (upstream handles partial messages), and the degenerate shapes
+    upstream rejects are kept but recorded. An attributes-only message
+    has no value (upstream NoValue)."""
     try:
         pattern = _parse_section(block.value)
-        if all(_is_blank(line) for line in block.value):
-            pattern = None
-        return Message(
-            id=block.id,
-            pattern=pattern,
-            attributes={name: _parse_section(lines)
-                        for name, lines in block.attrs.items()},
-        )
     except Error:
+        errors.append(BundleError("Parser", f"broken value on {block.id}"))
         return None
+    if all(_is_blank(line) for line in block.value):
+        pattern = None
+    attributes = {}
+    for name, lines in block.attrs.items():
+        try:
+            attributes[name] = _parse_section(lines)
+        except Error:
+            errors.append(
+                BundleError("Parser", f"broken attribute .{name} on {block.id}"))
+    if pattern is None and not attributes:
+        errors.append(BundleError("Parser", f"no value on {block.id}"))
+    elif any(not elements for elements in attributes.values()):
+        errors.append(BundleError("Parser", f"no attribute value on {block.id}"))
+    return Message(id=block.id, pattern=pattern, attributes=attributes)
 
 
 def _block_source(block: _Block) -> str:
@@ -775,14 +798,27 @@ class JunkEntry:
 
 
 @dataclass
+class BundleError:
+    """A construction-error record (the reference's ``Bundle::Error``):
+    ``type`` is ``"Parser"`` (junk and degenerate entries, recorded as
+    the resource parses) or ``"Overriding"`` (a duplicate message or
+    function registration — the first definition wins)."""
+
+    type: str
+    desc: str
+
+
+@dataclass
 class ParseResult:
     """parse_with_junk's output: the same messages as parse(), plus
     the junk entries the line machine dropped, in source order (the
     reference drops junk silently; this is the port-side
-    introspection of that classification)."""
+    introspection of that classification), plus the Parser-class
+    construction-error records."""
 
     messages: list[Message]
     junk: list[JunkEntry]
+    errors: list[BundleError]
 
 
 def parse_with_junk(source: str) -> ParseResult:
@@ -795,20 +831,24 @@ def parse_with_junk(source: str) -> ParseResult:
         lines.pop()
     messages: list[Message] = []
     junk: list[JunkEntry] = []
+    errors: list[BundleError] = []
     block: _Block | None = None
     junk_run: list[str] | None = None  # consecutive junk lines outside any message
 
     def flush_junk():
         nonlocal junk_run
         if junk_run is not None:
-            junk.append(JunkEntry(id=None, source="\n".join(junk_run)))
+            source = "\n".join(junk_run)
+            junk.append(JunkEntry(id=None, source=source))
+            errors.append(
+                BundleError("Parser", f"junk line {source!r}"))
             junk_run = None
 
     def close():
         nonlocal block
         if block is None:
             return
-        built = _build(block)
+        built = _build(block, errors)
         if built is not None:
             messages.append(built)
         else:
@@ -861,7 +901,7 @@ def parse_with_junk(source: str) -> ParseResult:
             (junk_run := junk_run or []).append(line)
     close()
     flush_junk()
-    return ParseResult(messages=messages, junk=junk)
+    return ParseResult(messages=messages, junk=junk, errors=errors)
 
 
 def parse(source: str) -> list[Message]:
@@ -914,7 +954,7 @@ class _Formatter:
     ad-hoc catalog values in the same shape."""
     def __init__(self, messages, variables, budget: _Budget | None = None,
                  functions: dict | None = None, locale: str = "en-US",
-                 transform=None):
+                 transform=None, use_isolating: bool = False):
         self.messages = messages
         self.vars = dict(variables) if variables else {}
         self.budget = budget if budget is not None else _Budget()
@@ -928,6 +968,11 @@ class _Formatter:
         # variant keys. A merged run carrying literal segments
         # transforms only its text spans.
         self.transform = transform
+        # fluent-rs isolation (pattern.rs): a placeable is wrapped in
+        # U+2068/U+2069 when useIsolating is on and the pattern carries
+        # more than one element — except bare text, units, message
+        # references and term references, which are never isolated.
+        self.use_isolating = use_isolating
 
     def _apply_transform(self, text, spans=None):
         if self.transform is None:
@@ -946,30 +991,39 @@ class _Formatter:
             out.append(text[pos:])
         return "".join(out)
 
+    # The elements isolation never wraps.
+    NOT_ISOLATED_TAGS = ("text", "units", "message_ref", "term_ref")
+
     def format_pattern(self, elements, stack) -> str:
         out = []
+        isolate = self.use_isolating and len(elements) > 1
         for element in elements:
             tag = element[0]
             if tag == "text":
-                out.append(self._apply_transform(element[1],
-                                                 element[2] if len(element) > 2 else None))
+                rendered = self._apply_transform(element[1],
+                                                 element[2] if len(element) > 2 else None)
             elif tag == "units":
-                out.append(_decode_units(element[1]))
+                rendered = _decode_units(element[1])
             elif tag == "var":
-                out.append(self._format_var(element[1]))
+                rendered = self._format_var(element[1])
             elif tag == "message_ref":
-                out.append(self._format_ref(element[1], stack))
+                rendered = self._format_ref(element[1], stack)
             elif tag == "message_attr":
-                out.append(self._format_attr_ref(element[1], element[2], stack))
+                rendered = self._format_attr_ref(element[1], element[2], stack)
             elif tag == "term_ref":
-                out.append(self._format_term(element[1], element[2], stack))
+                rendered = self._format_term(element[1], element[2], stack)
             elif tag == "term_attr":
-                out.append(self._format_term_attr(element[1], element[2],
-                                                  element[3], stack))
+                rendered = self._format_term_attr(element[1], element[2],
+                                                  element[3], stack)
             elif tag == "func_ref":
-                out.append(self._format_function(element[1], element[2], stack))
+                rendered = self._format_function(element[1], element[2], stack)
             elif tag == "select":
-                out.append(self._format_select(element, stack))
+                rendered = self._format_select(element, stack)
+            else:
+                rendered = ""
+            if isolate and tag not in self.NOT_ISOLATED_TAGS:
+                rendered = "⁨" + rendered + "⁩"
+            out.append(rendered)
         return "".join(out)
 
     def _format_var(self, name) -> str:
@@ -1111,7 +1165,7 @@ class _Formatter:
 
 class Bundle:
     def __init__(self, functions: dict | None = None, locale: str = "en-US",
-                 transform=None):
+                 transform=None, use_isolating: bool = False):
         self.messages: dict[str, Message] = {}
         # The function registry: the ONLY source of function behavior —
         # an unregistered name keeps the ``{FN()}`` fallback. Starts as
@@ -1126,30 +1180,72 @@ class Bundle:
         # literals, number literals, variables, function results or
         # variant keys.
         self.transform = transform
+        # Whether placeables carry the U+2068/U+2069 isolation marks
+        # (the reference's ``use_isolating``, default FALSE — normative
+        # publication, no display marks in the artifact).
+        self.use_isolating = use_isolating
+        # The construction-error list (the reference's ``Bundle#errors``):
+        # Parser records from the resources, Overriding records from
+        # duplicate ids and registrations — the first definition wins.
+        self.errors: list[BundleError] = []
         self._sources: list[str] = []
         self._native = None
+        # The native lane carries neither host callables nor the
+        # transform nor the isolation option: those bundles run the
+        # pure engine.
         self._native_disabled = not (functions is None and locale == "en-US"
-                                     and transform is None)
+                                     and transform is None and not use_isolating)
 
     def register(self, name: str, callable_) -> "Bundle":
         """Register a function callable. Registered functions
         participate in call expressions ``{ FN($x, opt: "v") }``: the
         callable receives the rendered positional arguments and named
-        options (strings), and returns the rendered string."""
-        self.functions[name] = callable_
+        options (strings), and returns the rendered string. A duplicate
+        registration records an Overriding error and keeps the first
+        definition (fluent-rs semantics)."""
+        if name in self.functions:
+            self.errors.append(
+                BundleError("Overriding", f"function {name} is already registered"))
+        else:
+            self.functions[name] = callable_
         # Host callables cannot cross the FFI boundary: the pure engine runs.
         self._native_disabled = True
         self._native = None
         return self
 
     def add_resource(self, source: str) -> "Bundle":
-        for message in parse(source):
-            self.messages[message.id] = message
+        """A duplicate message id records an Overriding error and the
+        FIRST definition wins (fluent-rs's allowOverrides=false
+        default); parser junk and degenerate entries record Parser
+        errors."""
+        result = parse_with_junk(source)
+        self.errors.extend(result.errors)
+        for message in result.messages:
+            if message.id in self.messages:
+                self.errors.append(
+                    BundleError("Overriding",
+                                f"message {message.id} is already defined"))
+            else:
+                self.messages[message.id] = message
         self._sources.append(source)
         native = self._ensure_native()
         if native is not None:
             native.add_resource(source)
         return self
+
+    def has_message(self, message_id: str) -> bool:
+        """Whether a PUBLIC message is present (fluent-rs's hasMessage):
+        terms never are, and an entry counts only when it carries a
+        parsed value or at least one attribute with a parsed value —
+        junk and the degenerate no-value shapes are not messages."""
+        if message_id.startswith("-"):
+            return False
+        message = self.messages.get(message_id)
+        if message is None:
+            return False
+        if message.pattern:
+            return True
+        return any(elements for elements in message.attributes.values())
 
     def _ensure_native(self):
         if self._native_disabled or not _native_active():
@@ -1211,22 +1307,29 @@ class Bundle:
         return _Formatter(self.messages, variables,
                           functions=self.functions,
                           locale=self.locale,
-                          transform=self.transform).format_pattern(
+                          transform=self.transform,
+                          use_isolating=self.use_isolating).format_pattern(
             pattern, stack)
 
 
 def format(pattern: str, variables: dict | None = None,
-           messages: dict | None = None) -> str:
+           messages: dict | None = None,
+           options: dict | None = None) -> str:
     """Format a raw pattern string directly: parses it as a Fluent
     pattern and resolves it against the variable bag. The entry point
     for hosts whose catalogs live outside FTL resources (e.g. label
-    vocabularies carrying message values)."""
+    vocabularies carrying message values). ``options`` carries
+    ``use_isolating`` (default False — normative publication, no
+    display marks) and ``locale`` (default "en-US")."""
+    options = options or {}
     table = {
         message_id: (_parse_elements(value, 0, None)[0], {})
         for message_id, value in (messages or {}).items()
     }
     return _Formatter(table, variables,
-                      functions=dict(Functions.DEFAULT)).format_pattern(
+                      functions=dict(Functions.DEFAULT),
+                      locale=options.get("locale", "en-US"),
+                      use_isolating=options.get("use_isolating", False)).format_pattern(
         _parse_elements(pattern, 0, None)[0], [])
 
 
