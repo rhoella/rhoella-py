@@ -3,8 +3,13 @@ behavior fixtures (testsuite/upstream/behavior/*.yaml) against the
 vendored engine.
 
 Port of the Ruby reference runner (rhoella/tools/run_behavior.rb) —
-the skip semantics, the numeric-coercion rule (actual == expected
-rendered as a string) and the traversal order are mirrored exactly.
+the skip semantics (the ruled ``bomb`` divergence plus the upstream
+fixture skip flags, test-level included), the numeric-coercion rule
+(actual == expected rendered as a string), the traversal order, the
+harness function registry and the construction-error check are
+mirrored exactly, so the counts track the reference (172 pass, 7
+skipped at the v0.1.9 snapshot).
+
 Fixtures are imported verbatim from projectfluent/fluent-rs @ 0f87afb
 (see behavior/IMPORT.md); the yaml schema carries suites → suites →
 … → leaves with resources/tests → asserts with expected values and
@@ -23,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 TESTSUITE = ROOT / "testsuite"
 
 sys.path.insert(0, str(ROOT))
-from rhoella import Bundle, ResolutionError, load_cldr_data
+from rhoella import (Bundle, FunctionError, ResolutionError, load_cldr_data)
 
 
 BEHAVIOR_DIR = TESTSUITE / "upstream" / "behavior"
@@ -31,39 +36,44 @@ BEHAVIOR_DIR = TESTSUITE / "upstream" / "behavior"
 # (the same dev/test bytes tools/run_behavior.rb points the loader at).
 load_cldr_data(ROOT / "fixtures" / "cldr")
 
-# Suites (or suite paths) deliberately outside the minimal subset:
-# * functions_runtime — requires REGISTERED builtins (IDENTITY, NUMBER,
-#   CONCAT); rhoella registers none
-# * isolating — U+2068/U+2069 placeable isolation
-# * bomb — partial render + TooManyPlaceables error shape (rhoella
-#   bounds placeables by raising)
-# * context — bundle API surface (hasMessage, Overriding errors)
-# * values_format — direct attribute-format API variants and the
-#   "{???}" crash shape
-# * select_expression / literals / primitives — exact-match cases and
-#   the CLDR plural-category cases both run: the plural arm is ported
-#   and the sealed fixture is attached above.
-SKIPPED_SUITES = [
-    "functions_runtime",
-    "isolating",
-    "bomb",
-    "context",
-    "values_format",
-]
+# The one suite deliberately outside the subset: bomb — partial render
+# + TooManyPlaceables error shape (rhoella bounds placeables by
+# raising; the ruling is recorded in RUNTIME-CONTRACT.md).
+SKIPPED_SUITES = ["bomb"]
 
-# Registered-builtin cases (IDENTITY/CONCAT/NUMBER with a function
-# registry) are out of the minimal subset: only the unregistered
-# fallback asserts run from the functions suites.
-BUILTIN_SKIP_MARKERS = [
-    "can be a positional argument",
-    "accepts strings",
-    "accepts numbers",
-    "accepts entities",
-    "accepts attributes",
-    "accepts variables",
-    "accepts function calls",
-    "the arity",
-]
+# The runtime-specific functions the fixtures declare in their bundle
+# config (``bundles: [functions: [...]]``), mirroring the Ruby runner's
+# HARNESS_FUNCTIONS and fluent-rs's test harness. NUMBER ships in the
+# engine's default registry, so a fixture declaring it needs no harness
+# entry (and re-registering would record an Overriding error the
+# fixture does not expect).
+def _concat(*args, **_named):
+    return "".join(args)
+
+
+def _sum(*args, **_named):
+    numbers = []
+    for arg in args:
+        try:
+            numbers.append(float(arg.strip()))
+        except ValueError as error:
+            raise FunctionError("SUM expects numbers") from error
+    total = sum(numbers)
+    return str(int(total)) if total.is_integer() else str(total)
+
+
+def _identity(*args, **_named):
+    if len(args) != 1:
+        raise FunctionError("IDENTITY takes exactly one argument")
+    return args[0]
+
+
+HARNESS_FUNCTIONS = {
+    "CONCAT": _concat,
+    "SUM": _sum,
+    "IDENTITY": _identity,
+}
+
 
 # fluent-rs's test harness maps a bundle config's named transform to a
 # probe: the suite's "example" transform replaces every lowercase 'a'
@@ -75,20 +85,16 @@ TRANSFORM_PROBES = {
 }
 
 
-# Upstream divergence: a direct format of a no-value message raises in
-# the minimal engine, returns null in fluent.js, and renders "Foo" in
-# fluent-rs ("returns the null value").
-NULL_VALUE_SKIP_MARKERS = ["returns the null value"]
+def _truthy(value):
+    """Ruby truthiness: nil and false are falsy, everything else is
+    truthy."""
+    return value is not None and value is not False
 
 
-def skip_assert(path, test_name, assertion):
+def skip_assert(path, test_skip, assertion):
     if any(name in path for name in SKIPPED_SUITES):
         return True
-    if assertion.get("skip"):
-        return True
-    lowered = test_name.lower()
-    markers = BUILTIN_SKIP_MARKERS + NULL_VALUE_SKIP_MARKERS
-    return any(marker.lower() in lowered for marker in markers)
+    return _truthy(test_skip) or _truthy(assertion.get("skip"))
 
 
 def each_leaf(suite, path, config=None):
@@ -128,21 +134,79 @@ def run_behavior():
         doc = yaml.safe_load(file.read_text(encoding="utf-8"))
         for suite in doc.get("suites") or []:
             for leaf, path, config in each_leaf(suite, suite_name):
-                locales = config.get("locales") or ["en-US"]
                 for test in leaf.get("tests") or []:
+                    test_path = f"{path}/{test['name']}"
+                    asserts = test.get("asserts") or []
+                    # A test-level skip skips the whole test (the Ruby
+                    # runner's upstream class — its construction check
+                    # included).
+                    if _truthy(test.get("skip")):
+                        skipped += len(asserts)
+                        continue
+                    test_config = dict(config)
+                    test_bundles = test.get("bundles") or []
+                    if test_bundles:
+                        test_config.update(test_bundles[0] or {})
                     # Upstream semantics: each test formats against a
                     # fresh bundle — the suite-level resources plus the
                     # test's own; the fixture's effective bundle config
-                    # drives the plural-category locale.
-                    bundle = Bundle(locale=locales[0],
-                                    transform=TRANSFORM_PROBES.get(config.get("transform")))
-                    for resource in ((leaf.get("resources") or [])
-                                     + (test.get("resources") or [])):
+                    # drives the plural-category locale, the isolation
+                    # marks, the harness functions and the expected
+                    # construction errors.
+                    bundle = Bundle(
+                        locale=(test_config.get("locales") or ["en-US"])[0],
+                        transform=TRANSFORM_PROBES.get(test_config.get("transform")),
+                        use_isolating=bool(test_config.get("useIsolating", False)),
+                    )
+                    for name in test_config.get("functions") or []:
+                        # A function the engine already carries is
+                        # declared, not registered — re-registering
+                        # would record an Overriding error.
+                        if name in bundle.functions:
+                            continue
+                        implementation = HARNESS_FUNCTIONS.get(name)
+                        if implementation is None:
+                            raise SystemExit(
+                                f"no implementation for fixture function {name}")
+                        bundle.register(name, implementation)
+                    resources = ((leaf.get("resources") or [])
+                                 + (test.get("resources") or []))
+                    for resource in resources:
                         bundle = bundle.add_resource(resource["source"])
-                    for assertion in test.get("asserts") or []:
-                        assert_path = f"{path}/{test['name']}"
-                        if skip_assert(assert_path, test["name"], assertion):
+
+                    # The construction-error list (fluent-rs's bundle
+                    # errors): the resource- and bundle-level `errors:`
+                    # expectations, compared as a multiset of types. A
+                    # checked construction is not an assert.
+                    expected_errors = sorted(
+                        [error.get("type") or "" for resource in resources
+                         for error in (resource.get("errors") or [])]
+                        + [error.get("type") or ""
+                           for error in (test_config.get("errors") or [])])
+                    actual_errors = sorted(error.type for error in bundle.errors)
+                    if actual_errors != expected_errors:
+                        failures.append(
+                            f"{test_path}: expected construction errors "
+                            f"{expected_errors}, got {actual_errors}")
+
+                    for assertion in asserts:
+                        assert_path = test_path
+                        if skip_assert(assert_path, test.get("skip"), assertion):
                             skipped += 1
+                            continue
+
+                        # A `missing:` assert checks message presence
+                        # through has_message — terms and junk are never
+                        # present.
+                        if assertion.get("missing") is not None:
+                            actual_missing = not bundle.has_message(assertion["id"])
+                            if actual_missing == assertion["missing"]:
+                                passed += 1
+                            else:
+                                failures.append(
+                                    f"{assert_path}: expected "
+                                    f"missing={assertion['missing']}, "
+                                    f"got {actual_missing}")
                             continue
 
                         variables = {
@@ -189,7 +253,7 @@ def run_behavior():
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)
     print(f"python upstream behavior: {passed} asserts pass, "
-          f"{skipped} skipped (out of subset)")
+          f"{skipped} skipped")
 
 
 if __name__ == "__main__":
