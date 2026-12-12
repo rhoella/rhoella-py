@@ -186,7 +186,7 @@ try:
     load_cldr_data(corrupt_dir)
     raise AssertionError("expected CldrError")
 except CldrError as exc:
-    assert "checksum mismatch for 'calendars/en.json'" in str(exc), exc
+    assert 'checksum mismatch for "calendars/en.json"' in str(exc), exc
 checks += 1
 shutil.rmtree(corrupt_dir)
 # Reattach the clean fixture copy (the loader reset its caches).

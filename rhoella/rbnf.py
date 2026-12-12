@@ -32,6 +32,7 @@ import math
 import re
 
 from . import Error
+from ._inspect import inspect as _inspect
 
 
 class UnsupportedRuleError(Error):
@@ -138,7 +139,7 @@ def tokenize(text: str) -> list:
     if pos < len(text):
         stack[-1].append(("text", text[pos:]))
     if branches:
-        raise UnsupportedRuleError(f"unclosed bracket in rbnf rule {text!r}")
+        raise UnsupportedRuleError(f"unclosed bracket in rbnf rule {_inspect(text)}")
     return stack[0]
 
 
@@ -255,9 +256,9 @@ class Group:
         set_ = self.sets.get(set_name.removeprefix("%").removeprefix("%"))
         if set_ is None:
             raise UnsupportedRuleError(
-                f"ruleset {set_name!r} is not in this group")
+                f"ruleset {_inspect(set_name)} is not in this group")
         if not isinstance(number, int) or isinstance(number, bool):
-            raise UnsupportedRuleError(f"{number!r} is not an integer")
+            raise UnsupportedRuleError(f"{_inspect(number)} is not an integer")
         rule = set_.rule_for(number)
         if rule is None:
             raise UnsupportedRuleError(f"no rule for {number} in {set_name}")
@@ -329,7 +330,7 @@ class Group:
             target = self.sets.get(ref.removeprefix("%").removeprefix("%"))
             if target is None:
                 raise UnsupportedRuleError(
-                    f"unknown ruleset reference {ref!r}")
+                    f"unknown ruleset reference {_inspect(ref)}")
         rule = (target or set_).rule_for(value)
         if rule is None:
             raise UnsupportedRuleError(f"no rule for {value}")

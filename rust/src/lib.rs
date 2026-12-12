@@ -9,7 +9,7 @@ use pyo3::prelude::*;
 #[pyfunction]
 fn collation_sort_key(input: &str, locale: Option<&str>) -> PyResult<Vec<u8>> {
     rhoella::cldr_data::collation_sort_key(input, locale).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}: {}", e.kind(), e))
+        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
     })
 }
 
@@ -25,7 +25,7 @@ fn collation_compare(a: &str, b: &str, locale: Option<&str>) -> PyResult<i8> {
             Ordering::Greater => 1,
         })
         .map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}: {}", e.kind(), e))
+            PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
         })
 }
 
@@ -36,7 +36,7 @@ fn set_cldr_data_dir(path: &str) {
 }
 
 fn cldr_error(error: rhoella::FluentError) -> PyErr {
-    PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}: {}", error.kind(), error))
+    PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", error))
 }
 
 fn json_option(value: Option<serde_json::Value>) -> Option<String> {

@@ -22,6 +22,7 @@ import os
 from typing import Any, Callable
 
 from . import Error
+from ._inspect import inspect as _inspect
 
 LIST_TYPES = {"and": "standard", "or": "or", "unit": "unit"}
 
@@ -127,12 +128,12 @@ def _load_artifact(path: str) -> Any:
     read = _resolve_reader()
     entry = manifest()["artifacts"].get(path)
     if entry is None:
-        raise CldrError(f"artifact {path!r} is not in the package manifest")
+        raise CldrError(f"artifact {_inspect(path)} is not in the package manifest")
     content = read(path)
     actual = hashlib.sha256(content.encode("utf-8")).hexdigest()
     if actual != entry["sha256"]:
         raise CldrError(
-            f"checksum mismatch for {path!r}: expected {entry['sha256']}, "
+            f"checksum mismatch for {_inspect(path)}: expected {entry['sha256']}, "
             f"got {actual} — the sealed package was modified; restore it "
             f"from the rhoella-cldr release")
     parsed = json.loads(content)
@@ -209,7 +210,7 @@ def display_name(code: str, locale: str = "en-US",
     table = DISPLAY_KINDS.get(kind)
     if table is None:
         raise CldrError(
-            f"unknown display-name kind {kind!r} (language, script, territory)")
+            f"unknown display-name kind {_inspect(kind)} (language, script, territory)")
     keys = _artifact_locale_keys("display-names")
     key = _resolve(locale, keys)
     if key is None:
@@ -250,10 +251,10 @@ def list(items, locale: str = "en-US", conj: str = "and",
     lacks fall back to the bare ", " join — the same fallback law as
     plurals."""
     if style != "standard":
-        raise CldrError(f"unknown list style {style!r}")
+        raise CldrError(f"unknown list style {_inspect(style)}")
     type = LIST_TYPES.get(conj)
     if type is None:
-        raise CldrError(f"unknown list conjunction {conj!r}")
+        raise CldrError(f"unknown list conjunction {_inspect(conj)}")
     key = _resolve(locale, list_locales())
     patterns = None
     if key is not None:
@@ -408,12 +409,12 @@ def _roles_and_groups(data: dict, ruleset: str, role: str) -> str:
             if key.removeprefix("%").removeprefix("%") == ruleset:
                 return f"{group_name}/{key}"
     raise CldrError(
-        f"ruleset {ruleset!r} not found for this locale (roles: {roles!r})")
+        f"ruleset {_inspect(ruleset)} not found for this locale (roles: {_inspect(roles)})")
 
 
 def _no_locale_message(locale: str, kind: str) -> str:
     return (
-        f"no baked {kind} data for locale {locale!r} (package carries: "
+        f"no baked {kind} data for locale {_inspect(locale)} (package carries: "
         f"{', '.join(locales())}; extend LOCALES in tools/bake_cldr.rb "
         f"and re-bake)"
     )

@@ -22,6 +22,7 @@ import types
 from pathlib import Path
 
 from . import cldr as _cldr_pkg
+from ._inspect import inspect as _inspect
 
 _DATA_DIR = Path(__file__).resolve().parent / "punctuation_profiles"
 
@@ -77,7 +78,7 @@ def _family_manifest() -> dict:
         _manifest = json.loads(raw)
         if _manifest.get("schema") != SCHEMA:
             raise PunctuationError(
-                f"the punctuation family manifest carries schema {_manifest.get('schema')!r}, not {SCHEMA!r}"
+                f"the punctuation family manifest carries schema {_manifest.get('schema')!r}, not {_inspect(SCHEMA)}"
             )
     return _manifest
 
@@ -88,13 +89,13 @@ def _load_profile(locale: str) -> types.MappingProxyType:
         return cached
     entry = _family_manifest().get("profiles", {}).get(locale)
     if entry is None:
-        raise PunctuationError(f"profile {locale!r} is not in the seal")
+        raise PunctuationError(f"profile {_inspect(locale)} is not in the seal")
     path = _DATA_DIR / entry["file"]
     raw = path.read_bytes()
     actual = hashlib.sha256(raw).hexdigest()
     if actual != entry.get("sha256"):
         raise PunctuationError(
-            f"checksum mismatch for {entry['file']!r}: expected {entry.get('sha256')}, "
+            f"checksum mismatch for {_inspect(entry['file'])}: expected {entry.get('sha256')}, "
             f"got {actual} — the sealed profile was modified"
         )
     data = json.loads(raw.decode("utf-8"))
@@ -107,27 +108,27 @@ def _load_profile(locale: str) -> types.MappingProxyType:
 
 def _validate(data: dict, locale: str) -> None:
     if data.get("schema") != SCHEMA:
-        raise PunctuationError(f"profile {locale!r} does not carry schema {SCHEMA!r}")
+        raise PunctuationError(f"profile {_inspect(locale)} does not carry schema {_inspect(SCHEMA)}")
     if data.get("locale") != locale:
-        raise PunctuationError(f"profile {locale!r} does not name its own locale")
+        raise PunctuationError(f"profile {_inspect(locale)} does not name its own locale")
     language_code = data.get("languageCode")
     script_code = data.get("scriptCode")
     if not language_code:
-        raise PunctuationError(f"profile {locale!r} carries no languageCode")
+        raise PunctuationError(f"profile {_inspect(locale)} carries no languageCode")
     if not script_code:
-        raise PunctuationError(f"profile {locale!r} carries no scriptCode")
+        raise PunctuationError(f"profile {_inspect(locale)} carries no scriptCode")
     if not locale.startswith(f"{language_code}-{script_code}"):
         raise PunctuationError(
-            f"profile {locale!r} does not start with its own identity "
+            f"profile {_inspect(locale)} does not start with its own identity "
             f"{language_code}-{script_code}"
         )
     variants = data.get("variants")
     if not isinstance(variants, dict) or not variants:
-        raise PunctuationError(f"profile {locale!r} carries no variants")
+        raise PunctuationError(f"profile {_inspect(locale)} carries no variants")
     fallback = data.get("default_variant")
     if fallback not in variants:
         raise PunctuationError(
-            f"profile {locale!r} names default variant {fallback!r}, which it does not carry"
+            f"profile {_inspect(locale)} names default variant {_inspect(fallback)}, which it does not carry"
         )
     for name, variant in variants.items():
         constructs = (variant or {}).get("constructs") or {}
@@ -136,7 +137,7 @@ def _validate(data: dict, locale: str) -> None:
         if missing or extra:
             raise PunctuationError(
                 f"variant {locale}/{name} must carry exactly the construct inventory "
-                f"(missing: {missing!r}, unknown: {extra!r})"
+                f"(missing: {_inspect(missing)}, unknown: {_inspect(extra)})"
             )
 
 
@@ -173,7 +174,7 @@ def _materialize(data: dict) -> dict:
             selected = forms.get(fallback)
             if selected is None:
                 raise PunctuationError(
-                    f"construct {name!r} names default form {fallback!r}, "
+                    f"construct {_inspect(name)} names default form {_inspect(fallback)}, "
                     "which its forms do not carry"
                 )
             merged = {k: v for k, v in construct.items() if k != "forms"}
@@ -249,8 +250,8 @@ def _resolve(locale: str) -> str | None:
         import sys
 
         print(
-            f"rhoella: the punctuation profile {key!r} is legacy — "
-            f"resolve {legacy!r} instead (the seal's legacy map)",
+            f"rhoella: the punctuation profile {_inspect(key)} is legacy — "
+            f"resolve {_inspect(legacy)} instead (the seal's legacy map)",
             file=sys.stderr,
         )
         return legacy
@@ -263,7 +264,7 @@ def _resolved(locale: str) -> str:
     if hit is None:
         available = ", ".join(_family_manifest().get("profiles", {}))
         raise PunctuationError(
-            f"no punctuation profile for locale {locale!r} (profiles carry: {available})"
+            f"no punctuation profile for locale {_inspect(locale)} (profiles carry: {available})"
         )
     return hit
 
@@ -298,7 +299,7 @@ def _resolve_overrides(variant: dict, overrides: dict, key: str, name: str) -> d
     for construct, value in overrides.items():
         if construct not in CONSTRUCTS:
             raise PunctuationError(
-                f"override {construct!r} for {key}/{name} names no construct "
+                f"override {_inspect(construct)} for {key}/{name} names no construct "
                 f"(the inventory carries: {', '.join(CONSTRUCTS)})"
             )
         construct_data = (variant.get("constructs") or {}).get(construct) or {}
@@ -306,14 +307,14 @@ def _resolve_overrides(variant: dict, overrides: dict, key: str, name: str) -> d
         if isinstance(value, str):
             if not isinstance(forms, dict) and not isinstance(forms, types.MappingProxyType):
                 raise PunctuationError(
-                    f"override {construct!r} for {key}/{name} names no form the profile "
+                    f"override {_inspect(construct)} for {key}/{name} names no form the profile "
                     f"carries (forms: none)"
                 )
             if not isinstance(forms, dict) and not isinstance(forms, types.MappingProxyType):
                 pass
             if value not in forms:
                 raise PunctuationError(
-                    f"override {construct!r} for {key}/{name} names no form the profile "
+                    f"override {_inspect(construct)} for {key}/{name} names no form the profile "
                     f"carries (forms: {', '.join(forms) if isinstance(forms, dict) else 'none'})"
                 )
             merged = {
@@ -327,7 +328,7 @@ def _resolve_overrides(variant: dict, overrides: dict, key: str, name: str) -> d
             out[construct] = _deep_merge(construct_data, value)
         else:
             raise PunctuationError(
-                f"override {construct!r} for {key}/{name} is {value!r} — name a form the "
+                f"override {_inspect(construct)} for {key}/{name} is {_inspect(value)} — name a form the "
                 "profile carries or merge a structure; the profile does not accept prose"
             )
     return out
@@ -348,7 +349,7 @@ def profile(locale: str, variant: str | None = None,
     name = variant if variant is not None else data.get("default_variant")
     if name not in variants_:
         raise PunctuationError(
-            f"no punctuation variant {name!r} for {key!r} "
+            f"no punctuation variant {_inspect(name)} for {_inspect(key)} "
             f"(carries: {', '.join(variants_)})"
         )
     found = variants_[name]

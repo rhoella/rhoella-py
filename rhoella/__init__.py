@@ -75,9 +75,32 @@ def _native_call(function, *args):
     try:
         return function(*args)
     except RuntimeError as error:
-        raise CldrError(str(error)) from None
+        raise _native_error(str(error)) from None
+
+
+def _native_error(text: str) -> Error:
+    """The native core's error text is its Display form, "Kind: message"
+    (rhoella-rs#38 wave). Map the kind to the matching class and carry
+    the BARE message — the text is contract (rhoella-testsuite v0.1.14
+    pins it), byte-identical with the pure path. The doubled prefix the
+    PyO3 binding used to build ("Kind: Kind: message") is gone."""
+    kind, sep, message = text.partition(": ")
+    if not sep:
+        return ResolutionError(text)
+    cls = globals().get(kind)
+    if cls is None:
+        # The rule class lives in its module (a lazy import keeps the
+        # package's load order).
+        from . import rbnf as _rbnf
+
+        cls = getattr(_rbnf, kind, None)
+    if not (isinstance(cls, type) and issubclass(cls, Error)):
+        return ResolutionError(text)
+    return cls(message)
 
 import re
+
+from ._inspect import inspect as _inspect
 from dataclasses import dataclass, field
 
 
@@ -184,13 +207,13 @@ def _digits(option) -> int | None:
 
 def _expects_number(function_name: str, value) -> None:
     if not _NUMBER_VALUE.match(str(value).strip()):
-        raise FunctionError(f"{function_name} expects a number, got {value!r}")
+        raise FunctionError(f"{function_name} expects a number, got {_inspect(value)}")
 
 
 def _integer(function_name: str, value) -> int:
     text = str(value).strip()
     if not _INTEGER_VALUE.match(text):
-        raise FunctionError(f"expects an integer, got {value!r}")
+        raise FunctionError(f"expects an integer, got {_inspect(value)}")
     return int(text, 10)
 
 
@@ -209,14 +232,14 @@ def number_function(value, **opts) -> str:
     silently en-US). Without the option the package is never touched."""
     match = _NUMBER_SHAPE.match(str(value).strip())
     if match is None:
-        raise FunctionError(f"NUMBER expects a number, got {value!r}")
+        raise FunctionError(f"NUMBER expects a number, got {_inspect(value)}")
     locale = opts.get("locale")
     symbols = None
     if locale is not None:
         symbols = Cldr.number_symbols(str(locale))
         if symbols is None:
             raise CldrError(
-                f"no baked number symbols for locale {locale!r} "
+                f"no baked number symbols for locale {_inspect(locale)} "
                 f"(package carries: {', '.join(Cldr.locales())})")
     symbol_set = symbols["symbols"] if symbols else {
         "decimal": ".", "group": ",", "minusSign": "-"}
@@ -849,7 +872,7 @@ def parse_with_junk(source: str) -> ParseResult:
             source = "\n".join(junk_run)
             junk.append(JunkEntry(id=None, source=source))
             errors.append(
-                BundleError("Parser", f"junk line {source!r}"))
+                BundleError("Parser", f"junk line {_inspect(source)}"))
             junk_run = None
 
     def close():
@@ -1294,18 +1317,15 @@ class Bundle:
                 try:
                     return native.format(message_id, _json.dumps(native_vars), attribute)
                 except RuntimeError as error:
-                    text = str(error)
-                    if text.startswith("CldrError"):
-                        raise CldrError(text) from None
-                    raise ResolutionError(text) from None
+                    raise _native_error(str(error)) from None
         message = self.messages.get(message_id)
         if message is None:
-            raise ResolutionError(f"unknown message {message_id!r}")
+            raise ResolutionError(f"unknown message {_inspect(message_id)}")
         if attribute is not None:
             pattern = message.attributes.get(attribute)
             if pattern is None:
                 raise ResolutionError(
-                    f"unknown attribute {attribute!r} on {message_id!r}")
+                    f"unknown attribute {_inspect(attribute)} on {_inspect(message_id)}")
         else:
             pattern = message.pattern
         if pattern is None:
@@ -1358,7 +1378,7 @@ def spellout(number: int, locale: str = "en-US",
     package lacks and for rule syntax beyond the evaluator's documented
     subset — never silently wrong."""
     if not isinstance(number, int):
-        raise UnsupportedRuleError(f"not an integer: {number!r}")
+        raise UnsupportedRuleError(f"not an integer: {_inspect(number)}")
     if _native_active():
         return _native_call(_NATIVE.spellout, number, locale, ruleset)
     return Cldr.spellout(number, locale=locale, ruleset=ruleset)
@@ -1370,7 +1390,7 @@ def ordinal(number: int, locale: str = "en-US",
     ordinate forms come from their baked roles. `ruleset` selects a
     baked ruleset (default "spellout-ordinal", the citation ordinal)."""
     if not isinstance(number, int):
-        raise UnsupportedRuleError(f"not an integer: {number!r}")
+        raise UnsupportedRuleError(f"not an integer: {_inspect(number)}")
     if _native_active():
         return _native_call(_NATIVE.ordinal, number, locale, ruleset)
     return Cldr.ordinal(number, locale=locale, ruleset=ruleset)

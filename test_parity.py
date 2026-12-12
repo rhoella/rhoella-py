@@ -19,15 +19,25 @@ load_cldr_data(ROOT / "fixtures" / "cldr")
 
 
 def run_case(resource, case_id, expected):
+    # The optional attribute exercises the reachable ResolutionError; an
+    # error records its CLASS and its MESSAGE — the text is contract
+    # (this leg rendered 'single-quoted' ids where the reference prints
+    # "double" until the vectors pinned the wording).
+    attribute = expected.get("attribute")
     bundle = Bundle()
     try:
         bundle.add_resource((ROOT / resource).read_text(encoding="utf-8"))
-        got = {"message": expected["message"], "vars": expected["vars"],
-               "expected": bundle.format(expected["message"],
-                                         expected["vars"])}
+        got = {"message": expected["message"], "vars": expected["vars"]}
+        if attribute is not None:
+            got["attribute"] = attribute
+        got["expected"] = bundle.format(expected["message"], expected["vars"],
+                                        attribute)
     except Error as exc:
-        got = {"message": expected["message"], "vars": expected["vars"],
-               "error": type(exc).__name__}
+        got = {"message": expected["message"], "vars": expected["vars"]}
+        if attribute is not None:
+            got["attribute"] = attribute
+        got["error"] = type(exc).__name__
+        got["error_message"] = str(exc)
     assert got == expected, f"{case_id}: {got!r} != {expected!r}"
 
 
@@ -82,6 +92,8 @@ def main():
         "cycle-b": "cycle.ftl",
         "self-cycle": "features.ftl",
         "select-without-default": "select-no-default.ftl",
+        "missing-attr-reference": "features.ftl",
+        "budget-bomb": "bomb.ftl",
         "cldr-clause": "cldr.ftl",
         "cldr-clause-ja": "cldr.ftl",
         "cldr-clause-zh": "cldr.ftl",
