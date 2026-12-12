@@ -139,6 +139,20 @@ fn unit_compound_pattern(
 }
 
 #[pyfunction]
+fn rbnf_rulesets(locale: &str) -> PyResult<String> {
+    rhoella::cldr_data::rbnf_rulesets(locale)
+        .map(|value| value.to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn delimiters(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::delimiters(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn spellout(number: i64, locale: &str, ruleset: &str) -> PyResult<String> {
     rhoella::spellout(number as i128, locale, ruleset).map_err(cldr_error)
 }
@@ -168,6 +182,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(unit_name, m)?)?;
     m.add_function(wrap_pyfunction!(unit_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(unit_compound_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(rbnf_rulesets, m)?)?;
+    m.add_function(wrap_pyfunction!(delimiters, m)?)?;
     m.add_function(wrap_pyfunction!(spellout, m)?)?;
     m.add_function(wrap_pyfunction!(ordinal, m)?)?;
     m.add_function(wrap_pyfunction!(format_with_locale, m)?)?;

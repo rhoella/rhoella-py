@@ -1401,14 +1401,27 @@ def delimiters(locale: str) -> dict | None:
     quotation_start/end and alternate_quotation_start/end — the
     punctuation profiles' quotes basis. None for locales the package
     lacks — the fallback law."""
+    if _native_active():
+        value = _native_call(_NATIVE.delimiters, locale)
+        return _json.loads(value) if value is not None else None
     return _cldr_delimiters(locale)
+
+
+def rbnf_rulesets(locale: str = "en-US") -> dict:
+    """The RBNF discovery surface: the public rulesets a locale's baked
+    groups carry (the names spellout/ordinal accept) and the roles map
+    (the citation cardinal/ordinal, None where CLDR has none). Raises
+    rhoella.CldrError for a locale the package lacks."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.rbnf_rulesets, locale))
+    return Cldr.rbnf_rulesets(locale)
 
 
 def calendar_symbols(locale: str) -> dict | None:
     """The gregorian calendar symbol tables for a locale: months, days,
     dayPeriods — wide/abbreviated contexts under their CLDR keys."""
     if _native_active():
-        value = _NATIVE.calendar_symbols(locale)
+        value = _native_call(_NATIVE.calendar_symbols, locale)
         return _json.loads(value) if value is not None else None
     return Cldr.calendar_symbols(locale)
 
@@ -1462,7 +1475,7 @@ def number_symbols(locale: str) -> dict | None:
     needs (the plurimath surface). None for locales the package lacks;
     CldrError when no package is installed."""
     if _native_active():
-        value = _NATIVE.number_symbols(locale)
+        value = _native_call(_NATIVE.number_symbols, locale)
         return _json.loads(value) if value is not None else None
     return Cldr.number_symbols(locale)
 
@@ -1474,7 +1487,7 @@ def number_format(locale: str) -> dict | None:
     config the number renderer (plurimath) consumes. None for locales the
     package lacks; CldrError when no package is installed."""
     if _native_active():
-        value = _NATIVE.number_format(locale)
+        value = _native_call(_NATIVE.number_format, locale)
         return _json.loads(value) if value is not None else None
     return Cldr.number_format(locale)
 
