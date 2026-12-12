@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.12](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.12) — 2026-12-12
+
+The surrogate-straddle vectors join the parity suite (rhoella-testsuite **v0.1.13**): pairs of UTF-16 surrogate halves split across two adjacent placeables render the astral emoji — the pure core has always paired them, and the PyO3 crate moves from rhoella 0.3.13 to **0.3.14** so the native lane does too (the core flushed its run per placeable; rhoella-rs#38). CI pins the snapshot at v0.1.13.
+
 ## [v0.3.11](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.11) — 2026-12-12
 
 The parse errors carry the reference's wording and window: every positional message says `at` where this leg said `near`, the expected-character message carries the inspect form (`expected "}"`), and the context is the reference's window — ten characters back from the position, twenty forward, double-quoted — where this leg printed a forward-only twelve-character single-quoted slice. Day-one port drift the class-only error vectors could not see (rhoella-rs#35 found it through the Ruby gem's native lane). The PyO3 crate moves from rhoella 0.3.9 to **0.3.13**, so the native lane carries the same fix (and the core's single-pass parse).
