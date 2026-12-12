@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols, unit_name
+    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols, unit_name, rbnf_rulesets
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -29,6 +29,8 @@ NUMBER default registry and the engine API:
     unit_name("length-kilometer", "de")     # Kilometer
     unit_pattern("length-kilometer", count=3)   # {0} Kilometer
     unit_compound_pattern("per", locale="de")   # {0} pro {1}
+    len(rbnf_rulesets("de")["rulesets"])    # 50 — the discovery surface
+    spellout(42, "de", ruleset="spellout-cardinal-feminine")  # zwei­und­vierzig
 
 The same four functions are registered in every Bundle's default
 registry, so `{ SPELLOUT($n) }` renders inside messages directly; a

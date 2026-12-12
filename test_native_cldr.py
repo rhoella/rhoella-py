@@ -19,9 +19,21 @@ except ImportError:
     print("skip: rhoella._native is not built")
     raise SystemExit(0)
 
-from rhoella import (calendar_symbols, display_name, list, load_cldr_data,
-                     number_format, ordinal, plural_category, spellout,
-                     unit_compound_pattern, unit_name, unit_pattern)
+from rhoella import (calendar_symbols, delimiters, display_name, list,
+                     load_cldr_data, number_format, ordinal, plural_category,
+                     rbnf_rulesets, spellout, unit_compound_pattern,
+                     unit_name, unit_pattern, CldrError, UnsupportedRuleError)
+
+# The routing table: every surface whose host export routes native must
+# exist on the _NATIVE module under the name the guard calls. The PyO3
+# module keeps snake_case names, but the assertion pins the contract —
+# a missing binding here would mean the host export silently runs pure.
+for surface in ("rbnf_rulesets", "delimiters", "unit_name", "unit_pattern",
+                "unit_compound_pattern", "spellout", "ordinal",
+                "calendar_symbols", "display_name", "number_symbols",
+                "number_format", "plural_category", "list"):
+    assert hasattr(_native, surface), \
+        f"the native routing table: {surface} is not on the _NATIVE module"
 
 _native.set_cldr_data_dir(str(FIXTURES))
 load_cldr_data(FIXTURES)
@@ -52,4 +64,27 @@ for compound in ("per", "times", "power2", "power3"):
 assert _native.unit_compound_pattern("power2", "1", "en-US", "long") == \
     unit_compound_pattern("power2", count="1"), "power2/1"
 assert _native.unit_name("length-kilometer", "no", "long") is None, "no ladder"
+
+# The RBNF discovery surface and the delimiters family: binding vs host
+# routing (which dispatches to the binding), the loud contract included.
+for locale in ("en", "de", "ru", "ja", "da"):
+    assert json.loads(_native.rbnf_rulesets(locale)) == rbnf_rulesets(locale), locale
+assert "spellout-cardinal-feminine" in rbnf_rulesets("de")["rulesets"], "de feminine"
+assert _native.spellout(42, "de", "spellout-cardinal-feminine") == \
+    spellout(42, locale="de", ruleset="spellout-cardinal-feminine"), "render de feminine"
+try:
+    rbnf_rulesets("xx")
+    raise AssertionError("the loud contract did not raise")
+except CldrError as e:
+    assert 'no baked rbnf data for locale "xx"' in str(e), e
+for call in (lambda: spellout(1.5), lambda: ordinal(1.5)):
+    try:
+        call()
+        raise AssertionError("the fractional contract did not raise")
+    except UnsupportedRuleError as e:
+        assert str(e) == "not an integer: 1.5", e
+
+for locale in ("en", "de", "fr", "ja"):
+    assert json.loads(_native.delimiters(locale)) == delimiters(locale), locale
+assert _native.delimiters("xx") is None, "delimiters no ladder"
 print("native CLDR parity OK")

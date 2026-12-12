@@ -389,6 +389,33 @@ def ordinal(number: int, locale: str = "en-US",
     return _format_rbnf(number, locale, ruleset, "ordinal")
 
 
+def rbnf_rulesets(locale: str = "en-US") -> dict:
+    """The RBNF discovery surface: the locale's public rulesets — the
+    baked groups' single-% entries with the prefix stripped, the names
+    spellout/ordinal accept — and the roles map (the bake's citation
+    cardinal/ordinal as bare names, None where CLDR has none). Private
+    %% rulesets stay out: mid-word glue that renders nonsense on direct
+    entry. Raises CldrError for a locale the package lacks — the rbnf
+    family's loud law."""
+    data = rbnf(locale)
+    if data is None:
+        raise CldrError(_no_locale_message(locale, "rbnf"))
+
+    roles = {}
+    for role, path in data.get("roles", {}).items():
+        roles[role] = None if path is None else path.split("/", 1)[1].removeprefix("%")
+
+    rulesets: list = []
+    for group_name in ("OrdinalRules", "SpelloutRules"):
+        for key in data.get(group_name, {}).keys():
+            if key.startswith("%%"):
+                continue
+            name = key.removeprefix("%")
+            if name not in rulesets:
+                rulesets.append(name)
+    return {"roles": roles, "rulesets": rulesets}
+
+
 def rbnf(locale: str) -> dict | None:
     """The raw rbnf artifact for a locale: roles + the full
     SpelloutRules/OrdinalRules groups."""

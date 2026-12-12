@@ -258,7 +258,7 @@ class Group:
             raise UnsupportedRuleError(
                 f"ruleset {_inspect(set_name)} is not in this group")
         if not isinstance(number, int) or isinstance(number, bool):
-            raise UnsupportedRuleError(f"{_inspect(number)} is not an integer")
+            raise UnsupportedRuleError(f"not an integer: {_inspect(number)}")
         rule = set_.rule_for(number)
         if rule is None:
             raise UnsupportedRuleError(f"no rule for {number} in {set_name}")
