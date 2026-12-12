@@ -4,6 +4,12 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.13](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.13) — 2026-12-12
+
+The error messages render the reference's `inspect` forms: every message that embeds a value used Python's `repr`, printing `'single-quoted'` ids where the reference prints `"double"` — `unknown message 'missing'` against `unknown message "missing"` — across the resolution, function, rule, CLDR and punctuation errors (48 sites). One shared helper (`rhoella/_inspect.py`: nil/true/false, JSON-style double-quoted strings) carries the reference's rendering.
+
+The gate: the error vectors (rhoella-testsuite **v0.1.14**) now pin `error_message` beside the class, with three reachable cases — an unknown attribute, a missing attribute reference and the budget bomb — and this leg's parity harness compares the text and passes the attribute. CI pins the snapshot at v0.1.14.
+
 ## [v0.3.12](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.12) — 2026-12-12
 
 The surrogate-straddle vectors join the parity suite (rhoella-testsuite **v0.1.13**): pairs of UTF-16 surrogate halves split across two adjacent placeables render the astral emoji — the pure core has always paired them, and the PyO3 crate moves from rhoella 0.3.13 to **0.3.14** so the native lane does too (the core flushed its run per placeable; rhoella-rs#38). CI pins the snapshot at v0.1.13.
