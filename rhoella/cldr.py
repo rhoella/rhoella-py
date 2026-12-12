@@ -219,6 +219,115 @@ def display_name(code: str, locale: str = "en-US",
     return entries.get(code)
 
 
+# The unit vocabulary (the units-domain model): the localized display
+# names, per-count patterns and compound patterns a renderer needs to
+# localize a measurement — the number itself renders in plurimath
+# (rhoella#36): a pattern's {0} is the host's to fill. The fallback law
+# holds for LOCALES (None through the subtag ladder); an unknown form,
+# compound or category, and a unit the package does not carry, are loud
+# CldrErrors — no English fallback.
+UNIT_FORMS = ("long", "short", "narrow")
+UNIT_COMPOUNDS = ("per", "times", "power2", "power3")
+COUNTED_COMPOUNDS = ("power2", "power3")
+PLURAL_CATEGORIES = ("zero", "one", "two", "few", "many", "other")
+
+
+def _unit_form(form: str) -> str:
+    if form not in UNIT_FORMS:
+        raise CldrError(
+            f"unknown unit form {_inspect(form)} (long, short, narrow)")
+    return form
+
+
+def _unit_locales() -> list:
+    return _artifact_locale_keys("units")
+
+
+def _unit_locale(locale: str) -> str | None:
+    return _resolve(locale, _unit_locales())
+
+
+def _unit_entry(unit: str, locale: str, form: str) -> dict | None:
+    form = _unit_form(form)
+    key = _unit_locale(locale)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"units/{key}.json")
+    entry = artifact.get("forms", {}).get(form, {}).get(unit)
+    if entry is None:
+        raise CldrError(
+            f"no unit {_inspect(unit)} in the package "
+            f"(form {_inspect(form)}, locale {_inspect(key)})")
+    return entry
+
+
+def _unit_category(count, locale: str) -> str:
+    name = str(count)
+    stripped = name.strip()
+    numeric = stripped.startswith("-") or stripped.replace(".", "", 1).isdigit()
+    if numeric and stripped:
+        from .plural_rules import PluralRules
+
+        return PluralRules.category(stripped, locale)
+    if stripped not in PLURAL_CATEGORIES:
+        raise CldrError(f"unknown plural category {_inspect(count)}")
+    return stripped
+
+
+def unit_name(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
+    """The unit's display name ("kilometers") in a locale and form; None
+    for a locale the package lacks — the locale-function fallback law."""
+    entry = _unit_entry(unit, locale, form)
+    return None if entry is None else entry.get("displayName")
+
+
+def unit_pattern(unit: str, count, locale: str = "en-US",
+                 form: str = "long") -> str | None:
+    """The unit's pattern for a count ("{0} kilometers"): the count is
+    the NUMBER (a string or number — the plural category derives through
+    the package's rules) or a category name a host that already knows it
+    passes directly; None for a locale the package lacks."""
+    entry = _unit_entry(unit, locale, form)
+    if entry is None:
+        return None
+    category = _unit_category(count, locale)
+    patterns = entry.get("patterns") or {}
+    pattern = patterns.get(category) or patterns.get("other")
+    if pattern is None:
+        key = _unit_locale(locale)
+        raise CldrError(
+            f"no {_inspect(category)} pattern for unit {_inspect(unit)} "
+            f"(locale {_inspect(key)})")
+    return pattern
+
+
+def unit_compound_pattern(compound: str, count=None, locale: str = "en-US",
+                          form: str = "long") -> str | None:
+    """A compound pattern: per ("{0} per {1}"), times ("{0}-{1}"),
+    power2 ("square {0}") and power3 ("cubic {0}"); the powers carry
+    per-category forms — pass a count to select one; None for a locale
+    the package lacks."""
+    if compound not in UNIT_COMPOUNDS:
+        raise CldrError(
+            f"unknown unit compound {_inspect(compound)} (per, times, power2, power3)")
+    form = _unit_form(form)
+    if count is not None and compound not in COUNTED_COMPOUNDS:
+        raise CldrError(f"unit compound {_inspect(compound)} takes no count")
+    key = _unit_locale(locale)
+    if key is None:
+        return None
+    table = _load_artifact(f"units/{key}.json").get("compound", {}).get(form)
+    if table is None:
+        raise CldrError(
+            f"no unit compound {_inspect(compound)} in the package "
+            f"(form {_inspect(form)}, locale {_inspect(key)})")
+    if count is None:
+        return table.get(compound)
+    category = _unit_category(count, locale)
+    counts = table.get(f"{compound}_counts") or {}
+    return counts.get(category) or counts.get("other") or table.get(compound)
+
+
 def _grouping_sizes(pattern: str) -> dict:
     runs = [sum(1 for char in run if char in "#0") for run in pattern.split(".")[0].split(",")]
     secondary = runs[-2] if len(runs) > 1 and runs[-2] > 1 else None

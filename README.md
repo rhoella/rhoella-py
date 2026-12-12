@@ -19,13 +19,16 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols
+    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols, unit_name
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
     list(["ISO", "IEC", "ITU"])         # ISO, IEC, and ITU
     plural_category("1", "en-US")       # one
     calendar_symbols("en")              # months / days / dayPeriods
+    unit_name("length-kilometer", "de")     # Kilometer
+    unit_pattern("length-kilometer", count=3)   # {0} Kilometer
+    unit_compound_pattern("per", locale="de")   # {0} pro {1}
 
 The same four functions are registered in every Bundle's default
 registry, so `{ SPELLOUT($n) }` renders inside messages directly; a
