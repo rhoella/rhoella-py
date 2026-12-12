@@ -8,7 +8,7 @@ Release objects are the canonical record — this file mirrors them
 
 The error messages render the reference's `inspect` forms: every message that embeds a value used Python's `repr`, printing `'single-quoted'` ids where the reference prints `"double"` — `unknown message 'missing'` against `unknown message "missing"` — across the resolution, function, rule, CLDR and punctuation errors (48 sites). One shared helper (`rhoella/_inspect.py`: nil/true/false, JSON-style double-quoted strings) carries the reference's rendering.
 
-The gate: the error vectors (rhoella-testsuite **v0.1.14**) now pin `error_message` beside the class, with three reachable cases — an unknown attribute, a missing attribute reference and the budget bomb — and this leg's parity harness compares the text and passes the attribute. CI pins the snapshot at v0.1.14.
+The gate: the error vectors (rhoella-testsuite **v0.1.14**) now pin `error_message` beside the class, with three reachable cases — an unknown attribute, a missing attribute reference and the budget bomb — and this leg's parity harness compares the text and passes the attribute. The native lane is covered too: the **PyO3 binding no longer doubles the error prefix** ("Kind: Kind: message" — its `format!` fed `Display`, which already carries the kind), and the host classifies the native error text by kind and carries the bare message, byte-identical with the pure path. CI pins the snapshot at v0.1.14.
 
 ## [v0.3.12](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.12) — 2026-12-12
 
