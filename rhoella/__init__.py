@@ -1424,6 +1424,37 @@ def display_name(code: str, locale: str = "en-US",
     return Cldr.display_name(code, locale, kind=kind)
 
 
+def unit_name(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
+    """The unit vocabulary (the units-domain model): the unit's display
+    name ("kilometers") in a locale and form; None for a locale the
+    package lacks — the locale-function fallback law; CldrError for a
+    unit the package does not carry."""
+    if _native_active():
+        return _native_call(_NATIVE.unit_name, unit, locale, form)
+    return Cldr.unit_name(unit, locale, form)
+
+
+def unit_pattern(unit: str, count, locale: str = "en-US",
+                 form: str = "long") -> str | None:
+    """The unit's pattern for a count ("{0} kilometers"): the count is
+    the NUMBER (the plural category derives through the package's
+    rules) or a category name; None for a locale the package lacks."""
+    if _native_active():
+        return _native_call(_NATIVE.unit_pattern, unit, str(count), locale, form)
+    return Cldr.unit_pattern(unit, count, locale, form=form)
+
+
+def unit_compound_pattern(compound: str, count=None, locale: str = "en-US",
+                          form: str = "long") -> str | None:
+    """A compound pattern: per, times, power2, power3 — the powers
+    carry per-category forms (pass a count); None for a locale the
+    package lacks."""
+    if _native_active():
+        count_text = None if count is None else str(count)
+        return _native_call(_NATIVE.unit_compound_pattern, compound, count_text, locale, form)
+    return Cldr.unit_compound_pattern(compound, count=count, locale=locale, form=form)
+
+
 def number_symbols(locale: str) -> dict | None:
     """The number-symbol record for a locale (rhoella#25): decimal/
     group/plus/minus/percent signs, minimumGroupingDigits and the
