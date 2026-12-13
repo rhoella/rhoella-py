@@ -1447,6 +1447,34 @@ def date_skeleton(locale: str = "en-US", skeleton: str = "") -> str | None:
     return Cldr.date_skeleton(locale, skeleton)
 
 
+def date_field_name(field: str, locale: str = "en-US") -> str | None:
+    """The relative-date vocabulary (cldr-dates-full's fields): the
+    field's display name ("day" / "jour"). None through the subtag
+    ladder for a locale the package lacks."""
+    if _native_active():
+        return _native_call(_NATIVE.date_field_name, field, locale)
+    return Cldr.date_field_name(field, locale)
+
+
+def relative_date(field: str, offset: int, locale: str = "en-US") -> str | None:
+    """The exact relative for an offset ("yesterday" for day/-1). None
+    for an offset the locale lacks an exact form for (a lookup miss)."""
+    if _native_active():
+        return _native_call(_NATIVE.relative_date, field, offset, locale)
+    return Cldr.relative_date(field, offset, locale)
+
+
+def relative_time_pattern(field: str, count, locale: str = "en-US",
+                          direction: str = "future") -> str | None:
+    """The relative-time pattern for a count ("{0} days ago") — the
+    count derives the plural category through the package's rules; the
+    {0} stays the host's to fill."""
+    if _native_active():
+        return _native_call(_NATIVE.relative_time_pattern, field, str(count),
+                            locale, direction)
+    return Cldr.relative_time_pattern(field, count, locale, direction)
+
+
 def delimiters(locale: str) -> dict | None:
     """The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
     quotation_start/end and alternate_quotation_start/end — the

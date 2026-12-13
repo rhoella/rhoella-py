@@ -19,8 +19,9 @@ except ImportError:
     print("skip: rhoella._native is not built")
     raise SystemExit(0)
 
-from rhoella import (calendar_symbols, currency_name, currency_pattern, date_pattern,
-                     date_skeleton,
+from rhoella import (calendar_symbols, currency_name, currency_pattern, date_field_name,
+                     date_pattern, date_skeleton, relative_date,
+                     relative_time_pattern,
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
                      rbnf_rulesets, spellout, unit_compound_pattern,
@@ -30,7 +31,8 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_pat
 # exist on the _NATIVE module under the name the guard calls. The PyO3
 # module keeps snake_case names, but the assertion pins the contract —
 # a missing binding here would mean the host export silently runs pure.
-for surface in ("date_pattern", "date_skeleton",
+for surface in ("date_field_name", "relative_date", "relative_time_pattern",
+                "date_pattern", "date_skeleton",
                 "currency_name", "currency_symbol", "currency_pattern",
                 "rbnf_rulesets", "delimiters", "unit_name", "unit_pattern",
                 "unit_compound_pattern", "spellout", "ordinal",
@@ -68,6 +70,21 @@ for compound in ("per", "times", "power2", "power3"):
 assert _native.unit_compound_pattern("power2", "1", "en-US", "long") == \
     unit_compound_pattern("power2", count="1"), "power2/1"
 assert _native.unit_name("length-kilometer", "no", "long") is None, "no ladder"
+
+# The relative-date vocabulary: binding vs host routing — the loud
+# contract and the lookup-miss law included.
+for locale in ("en", "fr", "de", "ja", "ru", "ar"):
+    for field in ("year", "month", "week", "day", "hour"):
+        assert _native.date_field_name(field, locale) == date_field_name(field, locale), (field, locale)
+        for offset in (-2, -1, 0, 1, 2):
+            assert _native.relative_date(field, offset, locale) == \
+                relative_date(field, offset, locale), (field, offset, locale)
+        for direction in ("future", "past"):
+            for count in ("1", "2", "5", "21"):
+                assert _native.relative_time_pattern(field, count, locale, direction) == \
+                    relative_time_pattern(field, count, locale, direction), (field, count, direction, locale)
+assert relative_date("day", -2, "en") is None, "lookup miss"
+assert date_field_name("day", "no") is None, "no ladder"
 
 # The RBNF discovery surface and the delimiters family: binding vs host
 # routing (which dispatches to the binding), the loud contract included.

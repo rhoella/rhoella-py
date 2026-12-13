@@ -301,6 +301,79 @@ def unit_pattern(unit: str, count, locale: str = "en-US",
     return pattern
 
 
+DATE_FIELDS = ("year", "quarter", "month", "week", "day", "weekday",
+               "hour", "minute", "second")
+RELATIVE_DIRECTIONS = ("future", "past")
+
+
+def _date_field_locale(locale: str) -> str | None:
+    return _resolve(locale, _artifact_locale_keys("date-fields"))
+
+
+def _date_field_entry(field: str, locale: str) -> dict | None:
+    if field not in DATE_FIELDS:
+        raise CldrError(
+            f"unknown date field {_inspect(field)} ({', '.join(DATE_FIELDS)})")
+    key = _date_field_locale(locale)
+    if key is None:
+        return None
+    entry = _load_artifact(f"date-fields/{key}.json").get("fields", {}).get(field)
+    if entry is None:
+        raise CldrError(
+            f"no date field {_inspect(field)} in the package "
+            f"(locale {_inspect(key)})")
+    return entry
+
+
+def date_field_name(field: str, locale: str = "en-US") -> str | None:
+    """The relative-date vocabulary (cldr-dates-full's fields): the
+    field's display name ("day" / "jour"). None for a locale the
+    package lacks — the locale-function fallback law."""
+    entry = _date_field_entry(field, locale)
+    if entry is None:
+        return None
+    name = entry.get("displayName")
+    if name is None:
+        raise CldrError(
+            f"no display name for field {_inspect(field)} "
+            f"(locale {_inspect(_date_field_locale(locale))})")
+    return name
+
+
+def relative_date(field: str, offset: int, locale: str = "en-US") -> str | None:
+    """The exact relative for an offset ("yesterday" for day/-1).
+    None for an offset the locale lacks an exact form for (a lookup
+    miss, like a missing skeleton)."""
+    entry = _date_field_entry(field, locale)
+    if entry is None:
+        return None
+    return (entry.get("relative") or {}).get(str(offset))
+
+
+def relative_time_pattern(field: str, count, locale: str = "en-US",
+                          direction: str = "future") -> str | None:
+    """The relative-time pattern for a count ("{0} days ago"): the
+    count is the NUMBER (the plural category derives through the
+    package's rules) or a category name passed directly — the units
+    family's contract; the {0} stays the host's to fill. None for a
+    locale the package lacks."""
+    if direction not in RELATIVE_DIRECTIONS:
+        raise CldrError(
+            f"unknown relative direction {_inspect(direction)} (future, past)")
+    entry = _date_field_entry(field, locale)
+    if entry is None:
+        return None
+    category = _unit_category(count, locale)
+    key = _date_field_locale(locale)
+    table = (entry.get("relativeTime") or {}).get(direction) or {}
+    pattern = table.get(category) or table.get("other")
+    if pattern is None:
+        raise CldrError(
+            f"no {_inspect(category)} {direction} pattern for field "
+            f"{_inspect(field)} (locale {_inspect(key)})")
+    return pattern
+
+
 DATE_KINDS = ("date", "time", "datetime")
 DATE_WIDTHS = ("full", "long", "medium", "short")
 
