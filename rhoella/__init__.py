@@ -1396,6 +1396,35 @@ def ordinal(number: int, locale: str = "en-US",
     return Cldr.ordinal(number, locale=locale, ruleset=ruleset)
 
 
+def currency_name(code: str, locale: str = "en-US") -> str | None:
+    """The currency vocabulary (cldr-numbers-full): the display name
+    ("dollar des États-Unis"). None through the subtag ladder for a
+    locale the package lacks; CldrError for a currency the package does
+    not carry — the units family's contract (the {0} stays the host's)."""
+    if _native_active():
+        return _native_call(_NATIVE.currency_name, code, locale)
+    return Cldr.currency_name(code, locale)
+
+
+def currency_symbol(code: str, locale: str = "en-US",
+                    form: str = "standard") -> str | None:
+    """The currency's symbol ("$US"); `form` selects the narrow symbol.
+    CLDR's fallback laws apply: narrow falls back to standard, and a
+    currency without a symbol resolves to its ISO code (as ICU does)."""
+    if _native_active():
+        return _native_call(_NATIVE.currency_symbol, code, locale, form)
+    return Cldr.currency_symbol(code, locale, form)
+
+
+def currency_pattern(code: str, count, locale: str = "en-US") -> str | None:
+    """The currency's amount pattern for a count ("{0} dollar des
+    États-Unis") — the count derives the plural category through the
+    package's rules; the {0} stays the host's to fill."""
+    if _native_active():
+        return _native_call(_NATIVE.currency_pattern, code, str(count), locale)
+    return Cldr.currency_pattern(code, count, locale)
+
+
 def delimiters(locale: str) -> dict | None:
     """The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
     quotation_start/end and alternate_quotation_start/end — the

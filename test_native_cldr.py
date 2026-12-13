@@ -19,7 +19,8 @@ except ImportError:
     print("skip: rhoella._native is not built")
     raise SystemExit(0)
 
-from rhoella import (calendar_symbols, delimiters, display_name, list,
+from rhoella import (calendar_symbols, currency_name, currency_pattern,
+                     currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, CldrError, UnsupportedRuleError)
@@ -28,7 +29,8 @@ from rhoella import (calendar_symbols, delimiters, display_name, list,
 # exist on the _NATIVE module under the name the guard calls. The PyO3
 # module keeps snake_case names, but the assertion pins the contract —
 # a missing binding here would mean the host export silently runs pure.
-for surface in ("rbnf_rulesets", "delimiters", "unit_name", "unit_pattern",
+for surface in ("currency_name", "currency_symbol", "currency_pattern",
+                "rbnf_rulesets", "delimiters", "unit_name", "unit_pattern",
                 "unit_compound_pattern", "spellout", "ordinal",
                 "calendar_symbols", "display_name", "number_symbols",
                 "number_format", "plural_category", "list"):
@@ -83,6 +85,20 @@ for call in (lambda: spellout(1.5), lambda: ordinal(1.5)):
         raise AssertionError("the fractional contract did not raise")
     except UnsupportedRuleError as e:
         assert str(e) == "not an integer: 1.5", e
+
+# The currency vocabulary: binding vs host routing — the CLDR symbol
+# fallback laws and the loud contract included.
+for locale in ("en", "fr", "de", "ja", "ru", "ar"):
+    for code in ("USD", "EUR", "JPY", "TRY", "RUB", "XXX"):
+        assert _native.currency_name(code, locale) == currency_name(code, locale), (code, locale)
+        for form in ("standard", "narrow"):
+            assert _native.currency_symbol(code, locale, form) == \
+                currency_symbol(code, locale, form= form), (code, locale, form)
+        for count in ("0", "1", "2", "5", "21", "1.5"):
+            assert _native.currency_pattern(code, count, locale) == \
+                currency_pattern(code, count, locale), (code, count, locale)
+assert currency_symbol("TRY", "fr") == "TRY", "the ISO-code symbol fallback"
+assert currency_name("USD", "no") is None, "currency no ladder"
 
 for locale in ("en", "de", "fr", "ja"):
     assert json.loads(_native.delimiters(locale)) == delimiters(locale), locale

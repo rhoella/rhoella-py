@@ -139,6 +139,21 @@ fn unit_compound_pattern(
 }
 
 #[pyfunction]
+fn currency_name(code: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::currency_name(code, locale).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn currency_symbol(code: &str, locale: &str, form: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::currency_symbol(code, locale, form).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn currency_pattern(code: &str, count: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::currency_pattern(code, count, locale).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn rbnf_rulesets(locale: &str) -> PyResult<String> {
     rhoella::cldr_data::rbnf_rulesets(locale)
         .map(|value| value.to_string())
@@ -183,6 +198,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(unit_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(unit_compound_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(rbnf_rulesets, m)?)?;
+    m.add_function(wrap_pyfunction!(currency_name, m)?)?;
+    m.add_function(wrap_pyfunction!(currency_symbol, m)?)?;
+    m.add_function(wrap_pyfunction!(currency_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(delimiters, m)?)?;
     m.add_function(wrap_pyfunction!(spellout, m)?)?;
     m.add_function(wrap_pyfunction!(ordinal, m)?)?;
