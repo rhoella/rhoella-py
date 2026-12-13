@@ -301,6 +301,77 @@ def unit_pattern(unit: str, count, locale: str = "en-US",
     return pattern
 
 
+CURRENCY_FORMS = ("standard", "narrow")
+
+
+def _currency_form(form: str) -> str:
+    if form not in CURRENCY_FORMS:
+        raise CldrError(
+            f"unknown currency form {_inspect(form)} (standard, narrow)")
+    return form
+
+
+def _currency_locale(locale: str) -> str | None:
+    return _resolve(locale, _artifact_locale_keys("currencies"))
+
+
+def _currency_entry(code: str, locale: str) -> dict | None:
+    key = _currency_locale(locale)
+    if key is None:
+        return None
+    entry = _load_artifact(f"currencies/{key}.json").get("currencies", {}).get(code)
+    if entry is None:
+        raise CldrError(
+            f"no currency {_inspect(code)} in the package "
+            f"(locale {_inspect(key)})")
+    return entry
+
+
+def currency_name(code: str, locale: str = "en-US") -> str | None:
+    """The currency's display name ("US Dollar" / "dollar des États-Unis")
+    in a locale; None for a locale the package lacks — the
+    locale-function fallback law."""
+    entry = _currency_entry(code, locale)
+    return None if entry is None else entry.get("name")
+
+
+def currency_symbol(code: str, locale: str = "en-US",
+                    form: str = "standard") -> str | None:
+    """The currency's symbol ("$" / "$US"); `form` selects the narrow
+    symbol where the locale distinguishes one. CLDR's own fallback laws
+    apply — a missing narrow symbol resolves to the standard symbol, and
+    a currency CLDR ships no symbol for (TRY and RUB lost theirs)
+    resolves to its ISO-4217 code, as ICU does. None for a locale the
+    package lacks."""
+    form = _currency_form(form)
+    entry = _currency_entry(code, locale)
+    if entry is None:
+        return None
+    symbol = (entry.get("narrow") or entry.get("symbol")) \
+        if form == "narrow" else entry.get("symbol")
+    return symbol if symbol is not None else code
+
+
+def currency_pattern(code: str, count, locale: str = "en-US") -> str | None:
+    """The currency's amount pattern for a count ("{0} US dollar"): the
+    count is the NUMBER (the plural category derives through the
+    package's rules) or a category name passed directly — the units
+    family's unit_pattern contract; None for a locale the package
+    lacks."""
+    entry = _currency_entry(code, locale)
+    if entry is None:
+        return None
+    category = _unit_category(count, locale)
+    patterns = entry.get("patterns") or {}
+    pattern = patterns.get(category) or patterns.get("other")
+    if pattern is None:
+        key = _currency_locale(locale)
+        raise CldrError(
+            f"no {_inspect(category)} pattern for currency {_inspect(code)} "
+            f"(locale {_inspect(key)})")
+    return pattern
+
+
 def unit_compound_pattern(compound: str, count=None, locale: str = "en-US",
                           form: str = "long") -> str | None:
     """A compound pattern: per ("{0} per {1}"), times ("{0}-{1}"),
