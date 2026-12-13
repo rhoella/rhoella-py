@@ -4,6 +4,12 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.19](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.19) — 2026-12-13
+
+The calendar and number families **complete** (rhoella-cldr 0.2.11): `calendar_symbols` gains **quarters** and **eras**; the derived `number_format` record gains **`patterns.percent`** and **`patterns.currency`** (the `¤` placeholder stays the host's to fill) — completing the plurimath migration's reader surface. `test_number_format.py` consumes the reference's 25-record oracle; the PyO3 core moves to rhoella **0.3.20**; the shared cldr-oracle's calendar section regenerates.
+
+The pause role vocabulary completes (rhoella#134, rhoella-testsuite **v0.1.15**): the bundled punctuation family re-embeds — every profile's every variant binds the full core set with the running/itemized enumeration split. CI pins the snapshot at v0.1.15.
+
 ## [v0.3.18](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.18) — 2026-12-13
 
 The relative-date vocabulary: `date_field_name`, `relative_date` and `relative_time_pattern` read the sealed package's new `date-fields/<locale>.json` family (rhoella-cldr **0.2.10**) — field display names ("day" / "jour"), the exact relatives ("today" / "yesterday" / "tomorrow"; fr reaches ±2 with "avant-hier" and "après-demain"), and the future/past relative-time patterns ("in {0} days" / "{0} days ago", per plural category). Rhoella owns the PATTERNS: a relative-time pattern's `{0}` stays the host's to fill. A locale the package lacks is `None` through the subtag ladder; an unknown field, category or direction is a loud CldrError; an offset the locale lacks an exact form for is a lookup miss; and a field that structurally carries no relative-time patterns (weekday is name-only in CLDR) is loud with the reference's message, never silently empty.
