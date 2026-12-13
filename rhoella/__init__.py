@@ -1425,6 +1425,28 @@ def currency_pattern(code: str, count, locale: str = "en-US") -> str | None:
     return Cldr.currency_pattern(code, count, locale)
 
 
+def date_pattern(locale: str = "en-US", kind: str = "date",
+                 format: str = "long") -> str | None:
+    """The date/time format patterns (cldr-dates-full's gregorian): the
+    twelve standard patterns (date/time/datetime x full/long/medium/
+    short). Rhoella owns the PATTERNS — a datetime pattern composes
+    through {1}/{0}, which stay the host's to fill. None through the
+    subtag ladder for a locale the package lacks; CldrError for an
+    unknown kind or width."""
+    if _native_active():
+        return _native_call(_NATIVE.date_pattern, locale, kind, format)
+    return Cldr.date_pattern(locale, kind, format)
+
+
+def date_skeleton(locale: str = "en-US", skeleton: str = "") -> str | None:
+    """The pattern for a CLDR skeleton ("yMd" → "M/d/y") — ICU's
+    skeleton API surface. None for a skeleton or locale the package
+    lacks (a lookup miss, not an error)."""
+    if _native_active():
+        return _native_call(_NATIVE.date_skeleton, locale, skeleton)
+    return Cldr.date_skeleton(locale, skeleton)
+
+
 def delimiters(locale: str) -> dict | None:
     """The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
     quotation_start/end and alternate_quotation_start/end — the

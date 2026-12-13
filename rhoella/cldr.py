@@ -301,6 +301,48 @@ def unit_pattern(unit: str, count, locale: str = "en-US",
     return pattern
 
 
+DATE_KINDS = ("date", "time", "datetime")
+DATE_WIDTHS = ("full", "long", "medium", "short")
+
+
+def _date_format_locale(locale: str) -> str | None:
+    return _resolve(locale, _artifact_locale_keys("date-formats"))
+
+
+def date_pattern(locale: str = "en-US", kind: str = "date",
+                 format: str = "long") -> str | None:
+    """The date/time format patterns (cldr-dates-full's gregorian): the
+    twelve standard patterns (date/time/datetime x full/long/medium/
+    short). Rhoella owns the PATTERNS — a datetime pattern composes
+    date and time through {1}/{0}, which stay the host's to fill. None
+    for a locale the package lacks; an unknown kind or width raises
+    CldrError."""
+    kind_name = str(kind)
+    if kind_name not in DATE_KINDS:
+        raise CldrError(
+            f"unknown date kind {_inspect(kind_name)} (date, time, datetime)")
+    width = str(format)
+    if width not in DATE_WIDTHS:
+        raise CldrError(
+            f"unknown date format {_inspect(width)} (full, long, medium, short)")
+    key = _date_format_locale(locale)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"date-formats/{key}.json")
+    return artifact.get("formats", {}).get(kind_name, {}).get(width)
+
+
+def date_skeleton(locale: str = "en-US", skeleton: str = "") -> str | None:
+    """The pattern for a CLDR skeleton ("yMd" → "M/d/y") — ICU's
+    skeleton API surface. None for a skeleton or locale the package
+    lacks (a lookup miss, not an error)."""
+    key = _date_format_locale(locale)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"date-formats/{key}.json")
+    return artifact.get("skeletons", {}).get(skeleton)
+
+
 CURRENCY_FORMS = ("standard", "narrow")
 
 
