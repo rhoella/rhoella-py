@@ -532,9 +532,12 @@ def number_format(locale: str) -> dict | None:
     if record is None:
         return None
     pattern = record.get("decimal_pattern")
-    config = {key: value for key, value in record.items() if key != "decimal_pattern"}
+    config = {key: value for key, value in record.items()
+              if not key.endswith("_pattern")}
     config["minimum_grouping_digits"] = int(record.get("minimum_grouping_digits", 0))
-    config["patterns"] = {"decimal": pattern}
+    config["patterns"] = {"decimal": pattern,
+                          "percent": record.get("percent_pattern"),
+                          "currency": record.get("currency_pattern")}
     config["grouping"] = _grouping_sizes(pattern or "")
     return config
 
