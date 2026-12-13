@@ -154,6 +154,16 @@ fn currency_pattern(code: &str, count: &str, locale: &str) -> PyResult<Option<St
 }
 
 #[pyfunction]
+fn date_pattern(locale: &str, kind: &str, format: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::date_pattern(locale, kind, format).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn date_skeleton(locale: &str, skeleton: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::date_skeleton(locale, skeleton).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn rbnf_rulesets(locale: &str) -> PyResult<String> {
     rhoella::cldr_data::rbnf_rulesets(locale)
         .map(|value| value.to_string())
@@ -198,6 +208,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(unit_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(unit_compound_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(rbnf_rulesets, m)?)?;
+    m.add_function(wrap_pyfunction!(date_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(date_skeleton, m)?)?;
     m.add_function(wrap_pyfunction!(currency_name, m)?)?;
     m.add_function(wrap_pyfunction!(currency_symbol, m)?)?;
     m.add_function(wrap_pyfunction!(currency_pattern, m)?)?;

@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols, unit_name, rbnf_rulesets, currency_name
+    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -34,6 +34,8 @@ NUMBER default registry and the engine API:
     currency_name("USD", "fr")               # dollar des États-Unis
     currency_symbol("USD", "fr")             # $US
     currency_pattern("USD", 1, "fr")         # {0} dollar des États-Unis
+    date_pattern("fr", "date", "long")       # d MMMM y
+    date_skeleton("en", "yMd")               # M/d/y
 
 The same four functions are registered in every Bundle's default
 registry, so `{ SPELLOUT($n) }` renders inside messages directly; a
