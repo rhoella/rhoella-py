@@ -232,10 +232,12 @@ def _structured_match(request: str) -> str | None:
             if _load_profile(key).get("countryCode") == country:
                 return key
 
-    if script is None:
-        scripts = {_load_profile(key).get("scriptCode") for key in candidates}
-        if len(scripts) == 1 and len(candidates) == 1:
-            return candidates[0]
+    # A single country-agnostic candidate resolves whether or not a script
+    # or non-splitting region was stated (en-Latn, ja-Jpan-JP); ambiguous
+    # (zh-Hant, zho) and script-crossing (zh-Hant-CN) tags stay named
+    # misses (rhoella#162, the reference's structured_match).
+    if len(candidates) == 1 and _load_profile(candidates[0]).get("countryCode") is None:
+        return candidates[0]
 
     return None  # ambiguous: the script or the region is undecidable
 
