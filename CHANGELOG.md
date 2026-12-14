@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.21](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.21) — 2026-12-14
+
+Re-embeds the bundled punctuation family from `rhoella-testsuite v0.1.17` (`rhoella/rhoella#162`): adds the `reading_comma` role across all 11 profiles and updates scriptful `structured_match` lookup vectors.
+
 ## [v0.3.20](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.20) — 2026-12-14
 
 Re-embeds the bundled punctuation family (`rhoella/punctuation_profiles/`) from `rhoella-testsuite v0.1.16` (`rhoella/rhoella#158`): every profile variant binds the full consumer role vocabulary explicitly (`pause`, `range`, `dash`, `ellipsis`, `boundary_spacing`) with explicit `null` wherever a tradition lacks a construct.
