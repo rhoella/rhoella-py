@@ -17,7 +17,9 @@ from rhoella import PunctuationError, punctuation
 from rhoella.punctuation import (
     canonical_json,
     locales,
+    metadata,
     profile_digest,
+    resolve,
     variants,
     verify,
 )
@@ -77,6 +79,52 @@ def test_top_level_surface():
     assert punctuation("ja-JP") == punctuation("ja"), "the alias resolves to the same profile"
 
 
+def test_resolve_and_metadata():
+    # rhoella#162: structural component lookup without raising or
+    # warning — the reference spec's cases mirrored.
+    assert resolve("zh", "Hant", "zh-HK") == "zho-Hant-HK"
+    assert resolve("zh", "Hant", "HK") == "zho-Hant-HK"
+    assert resolve("zh", "Hant", "TW") == "zho-Hant-TW"
+    assert resolve("zh-TW") == "zho-Hant-TW"
+    assert resolve("zh-HK") == "zho-Hant-HK"
+    assert resolve("zh", "Hans", "zh-CN") == "zho-Hans"
+    assert resolve("en", "Latn", "US") == "eng-Latn"
+    assert resolve("ja", "Jpan") == "jpn-Jpan"
+    assert resolve("en-Latn") == "eng-Latn"
+    assert resolve("en-Latn-US") == "eng-Latn"
+    assert resolve("ja-Jpan") == "jpn-Jpan"
+    assert resolve("ja-Jpan-JP") == "jpn-Jpan"
+    assert resolve("zh", "Hant") is None
+    assert resolve("zh", "Hant", "MO") is None
+    assert resolve("zh", "Hant", "CN") is None
+    assert resolve("ko", "Kore") is None
+    assert resolve("") is None
+
+    assert metadata("zh-TW") == {
+        "locale": "zho-Hant-TW",
+        "languageCode": "zho",
+        "scriptCode": "Hant",
+        "countryCode": "TW",
+        "default_variant": "moe",
+    }
+    assert metadata("zh", "Hant", "zh-HK") == {
+        "locale": "zho-Hant-HK",
+        "languageCode": "zho",
+        "scriptCode": "Hant",
+        "countryCode": "HK",
+        "default_variant": "chinese_traditional",
+    }
+    assert metadata("zh", "Hant") is None
+    assert metadata("eng-Latn") == {
+        "locale": "eng-Latn",
+        "languageCode": "eng",
+        "scriptCode": "Latn",
+        "default_variant": "default",
+    }
+    assert rhoella.punctuation_resolve is resolve
+    assert rhoella.punctuation_metadata is metadata
+
+
 if __name__ == "__main__":
     test_lookup_vectors()
     test_variant_lists()
@@ -84,4 +132,5 @@ if __name__ == "__main__":
     test_bundled_family_matches_the_suite_snapshot()
     test_canonical_form_and_immutability()
     test_top_level_surface()
+    test_resolve_and_metadata()
     print("test_punctuation: ok")

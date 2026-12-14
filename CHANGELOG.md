@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.22](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.22) — 2026-12-14
+
+Exposes `rhoella.punctuation_resolve(locale, script=None, region=None)` and `rhoella.punctuation_metadata(...)` (rhoella/rhoella#162): silent-None structural identity resolution over the bundled profiles — the tag's own script/country win, then the region argument (bare ISO 3166-1 / UN M.49 code or a full tag), then a bare script argument; a single country-agnostic candidate resolves whether or not a script was stated; ambiguous and script-crossing tags return `None` without raising or warning.
+
 ## [v0.3.21](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.21) — 2026-12-14
 
 Re-embeds the bundled punctuation family from `rhoella-testsuite v0.1.17` (`rhoella/rhoella#162`): adds the `reading_comma` role across all 11 profiles and updates scriptful `structured_match` lookup vectors.

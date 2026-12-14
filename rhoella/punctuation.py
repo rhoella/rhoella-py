@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import types
 from pathlib import Path
 
@@ -269,6 +270,97 @@ def _resolved(locale: str) -> str:
             f"no punctuation profile for locale {_inspect(locale)} (profiles carry: {available})"
         )
     return hit
+
+
+def _script_subtag(tag: str) -> bool:
+    return len(tag) == 4 and bool(re.fullmatch(r"[A-Z][a-z]{3}", tag))
+
+
+def _country_subtag(tag: str) -> bool:
+    return (len(tag) == 2 and bool(re.fullmatch(r"[A-Z]{2}", tag))) or (
+        len(tag) == 3 and tag.isdigit()
+    )
+
+
+def _parse_region_arg(region: str | None) -> tuple[str | None, str | None]:
+    if region is None or region == "":
+        return (None, None)
+    parts = region.replace("_", "-").split("-")
+    if len(parts) == 1:
+        code = parts[0]
+        return (None, code if _country_subtag(code) else None)
+    rest = parts[1:]
+    return (
+        next((t for t in rest if _script_subtag(t)), None),
+        next((t for t in rest if _country_subtag(t)), None),
+    )
+
+
+def _compose_tag(locale: str, script: str | None = None, region: str | None = None) -> str:
+    raw = locale.replace("_", "-")
+    if script is None and region is None:
+        return raw
+
+    parts = raw.split("-")
+    language = parts[0] if parts else None
+    if not language:
+        return raw
+
+    rest = parts[1:]
+    tag_script = next((t for t in rest if _script_subtag(t)), None)
+    tag_country = next((t for t in rest if _country_subtag(t)), None)
+    reg_script, reg_country = _parse_region_arg(region)
+    eff_script = tag_script or reg_script or (script if script and _script_subtag(script) else None)
+    eff_country = tag_country or reg_country
+    return "-".join(p for p in (language, eff_script, eff_country) if p)
+
+
+def _resolve_key(locale: str, warn_legacy: bool) -> str | None:
+    key = locale.replace("_", "-")
+    if key in _family_manifest().get("profiles", {}):
+        return key
+
+    legacy = _legacy_map().get(key)
+    if legacy:
+        if warn_legacy:
+            import sys
+
+            print(
+                f"rhoella: the punctuation profile {_inspect(key)} is legacy — "
+                f"resolve {_inspect(legacy)} instead (the seal's legacy map)",
+                file=sys.stderr,
+            )
+        return legacy
+
+    return _structured_match(key)
+
+
+def resolve(locale: str, script: str | None = None, region: str | None = None) -> str | None:
+    """Resolve a written-language identity to its canonical profile key,
+    or ``None`` when no profile matches unambiguously (rhoella#162).
+    Accepts a BCP-47 / ISO 24229 tag plus optional ``script`` and
+    ``region`` (a bare ISO 3166-1 / UN M.49 code or a full tag like
+    ``zh-HK``). Pure lookup — never raises on a miss and never warns."""
+    if locale is None or len(locale) == 0:
+        return None
+    return _resolve_key(_compose_tag(locale, script, region), False)
+
+
+def metadata(locale: str, script: str | None = None, region: str | None = None) -> dict | None:
+    """Canonical identity metadata for a resolvable locale: ``locale``,
+    ``languageCode``, ``scriptCode``, ``countryCode`` (when region-bound),
+    and ``default_variant``. ``None`` when unresolvable (rhoella#162)."""
+    key = resolve(locale, script, region)
+    if key is None:
+        return None
+
+    data = _load_profile(key)
+    out = {"locale": data.get("locale", key)}
+    for name in ("languageCode", "scriptCode", "countryCode", "default_variant"):
+        value = data.get(name)
+        if value is not None:
+            out[name] = value
+    return out
 
 
 def locales() -> list[str]:

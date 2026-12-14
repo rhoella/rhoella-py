@@ -1604,8 +1604,10 @@ from .punctuation import (
     PunctuationError,
     canonical_json as punctuation_canonical_json,
     locales as punctuation_locales,
+    metadata as punctuation_metadata,
     profile as punctuation_profile,
     profile_digest as punctuation_profile_digest,
+    resolve as punctuation_resolve,
     variants as punctuation_variants,
     verify as punctuation_verify,
 )
@@ -1633,8 +1635,10 @@ from .punctuation import (
     PunctuationError,
     canonical_json as punctuation_canonical_json,
     locales as punctuation_locales,
+    metadata as punctuation_metadata,
     profile as punctuation_profile,
     profile_digest as punctuation_profile_digest,
+    resolve as punctuation_resolve,
     variants as punctuation_variants,
     verify as punctuation_verify,
 )
