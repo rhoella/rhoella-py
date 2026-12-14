@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.20](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.20) — 2026-12-14
+
+Re-embeds the bundled punctuation family (`rhoella/punctuation_profiles/`) from `rhoella-testsuite v0.1.16` (`rhoella/rhoella#158`): every profile variant binds the full consumer role vocabulary explicitly (`pause`, `range`, `dash`, `ellipsis`, `boundary_spacing`) with explicit `null` wherever a tradition lacks a construct.
+
 ## [v0.3.19](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.19) — 2026-12-13
 
 The calendar and number families **complete** (rhoella-cldr 0.2.11): `calendar_symbols` gains **quarters** and **eras**; the derived `number_format` record gains **`patterns.percent`** and **`patterns.currency`** (the `¤` placeholder stays the host's to fill) — completing the plurimath migration's reader surface. `test_number_format.py` consumes the reference's 25-record oracle; the PyO3 core moves to rhoella **0.3.20**; the shared cldr-oracle's calendar section regenerates.
