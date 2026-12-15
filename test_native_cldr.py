@@ -25,7 +25,9 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
                      rbnf_rulesets, spellout, unit_compound_pattern,
-                     unit_name, unit_pattern, CldrError, UnsupportedRuleError)
+                     unit_name, unit_pattern, unit_sequence, duration_pattern,
+                     coordinate_unit_name, coordinate_unit_pattern,
+                     CldrError, UnsupportedRuleError)
 
 # The routing table: every surface whose host export routes native must
 # exist on the _NATIVE module under the name the guard calls. The PyO3
@@ -37,7 +39,9 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "rbnf_rulesets", "delimiters", "unit_name", "unit_pattern",
                 "unit_compound_pattern", "spellout", "ordinal",
                 "calendar_symbols", "display_name", "number_symbols",
-                "number_format", "plural_category", "list"):
+                "number_format", "plural_category", "list",
+                "unit_sequence", "duration_pattern", "coordinate_unit_name",
+                "coordinate_unit_pattern"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -70,6 +74,21 @@ for compound in ("per", "times", "power2", "power3"):
 assert _native.unit_compound_pattern("power2", "1", "en-US", "long") == \
     unit_compound_pattern("power2", count="1"), "power2/1"
 assert _native.unit_name("length-kilometer", "no", "long") is None, "no ladder"
+
+# The composed-unit vocabulary (rhoella#168): binding vs host routing.
+for locale in ("en", "fr", "de", "ja", "ru", "ar"):
+    for form in ("long", "short", "narrow"):
+        assert _native.unit_sequence(json.dumps(["1 h", "2 min", "3 s"]), locale, form) == \
+            unit_sequence(["1 h", "2 min", "3 s"], locale, form=form), (locale, form)
+        assert _native.coordinate_unit_name(locale, form) == \
+            coordinate_unit_name(locale, form=form), (locale, form)
+        for direction in ("east", "north", "south", "west"):
+            assert _native.coordinate_unit_pattern(direction, locale, form) == \
+                coordinate_unit_pattern(direction, locale, form=form), (locale, form, direction)
+    for kind in ("hm", "hms", "ms"):
+        assert _native.duration_pattern(kind, locale) == duration_pattern(kind, locale), (locale, kind)
+assert _native.unit_sequence(json.dumps(["1 m", "30 cm"]), "xx", "long") == "1 m, 30 cm"
+assert _native.duration_pattern("hm", "no") is None
 
 # The relative-date vocabulary: binding vs host routing — the loud
 # contract and the lookup-miss law included.

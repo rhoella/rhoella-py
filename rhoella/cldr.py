@@ -593,6 +593,67 @@ def unit_compound_pattern(compound: str, count=None, locale: str = "en-US",
     return counts.get(category) or counts.get("other") or table.get(compound)
 
 
+# The composed-unit vocabulary (rhoella/rhoella#168): the mixed-unit
+# (unit sequence, TR35) composition over the unit listPattern widths,
+# the durationUnit patterns, and the coordinateUnit names/templates.
+DURATION_TYPES = ("hm", "hms", "ms")
+COORDINATE_DIRECTIONS = ("east", "north", "south", "west")
+_UNIT_SEQUENCE_STYLES = {"long": "standard", "short": "short", "narrow": "narrow"}
+
+
+def unit_sequence(items, locale: str = "en-US", form: str = "long") -> str:
+    """The mixed-unit composition (TR35 Unit Sequences): join
+    already-localized unit quantities with the locale's unit listPattern
+    at the width the form names — long uses <listPattern type="unit">,
+    short unit-short, narrow unit-narrow. The list law's ", " join is
+    the locale-miss fallback."""
+    form = _unit_form(form)
+    return list(items, locale=locale, conj="unit",
+                style=_UNIT_SEQUENCE_STYLES[form])
+
+
+def duration_pattern(kind: str, locale: str = "en-US") -> str | None:
+    """The durationUnit pattern ("h:mm" / "h:mm:ss" / "m:ss") for a
+    skeleton type; None for a locale the package lacks."""
+    name = str(kind)
+    if name not in DURATION_TYPES:
+        raise CldrError(
+            f"unknown duration type {_inspect(name)} (hm, hms, ms)")
+    key = _unit_locale(locale)
+    if key is None:
+        return None
+    return _load_artifact(f"units/{key}.json").get(
+        "duration_patterns", {}).get(name)
+
+
+def _coordinate_unit_table(locale: str, form: str) -> dict | None:
+    form = _unit_form(form)
+    key = _unit_locale(locale)
+    if key is None:
+        return None
+    return _load_artifact(f"units/{key}.json").get(
+        "coordinate_unit", {}).get(form)
+
+
+def coordinate_unit_name(locale: str = "en-US", form: str = "long") -> str | None:
+    """The coordinateUnit display name ("cardinal direction" /
+    "direction") per form; None for a locale the package lacks."""
+    table = _coordinate_unit_table(locale, form)
+    return None if table is None else table.get("displayName")
+
+
+def coordinate_unit_pattern(direction: str, locale: str = "en-US",
+                            form: str = "long") -> str | None:
+    """The coordinateUnit direction template ("{0} east" / "東経{0}") for
+    east/north/south/west per form; None for a locale the package lacks."""
+    name = str(direction)
+    if name not in COORDINATE_DIRECTIONS:
+        raise CldrError(
+            f"unknown coordinate direction {_inspect(name)} (east, north, south, west)")
+    table = _coordinate_unit_table(locale, form)
+    return None if table is None else table.get(name)
+
+
 def _grouping_sizes(pattern: str) -> dict:
     runs = [sum(1 for char in run if char in "#0") for run in pattern.split(".")[0].split(",")]
     secondary = runs[-2] if len(runs) > 1 and runs[-2] > 1 else None

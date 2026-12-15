@@ -1588,6 +1588,44 @@ def unit_compound_pattern(compound: str, count=None, locale: str = "en-US",
     return Cldr.unit_compound_pattern(compound, count=count, locale=locale, form=form)
 
 
+def unit_sequence(items, locale: str = "en-US", form: str = "long") -> str:
+    """The mixed-unit composition (rhoella/rhoella#168, TR35 Unit
+    Sequences): join already-localized unit quantities with the locale's
+    unit listPattern at the width the form names (long → unit, short →
+    unit-short, narrow → unit-narrow); the list law's ", " join is the
+    locale-miss fallback."""
+    if _native_active():
+        return _native_call(_NATIVE.unit_sequence,
+                            _json.dumps([str(item) for item in items]), locale, form)
+    return Cldr.unit_sequence(items, locale=locale, form=form)
+
+
+def duration_pattern(kind: str, locale: str = "en-US") -> str | None:
+    """The durationUnit pattern (rhoella/rhoella#168): "h:mm" / "h:mm:ss"
+    / "m:ss" for the skeleton type; None for a locale the package lacks."""
+    if _native_active():
+        return _native_call(_NATIVE.duration_pattern, kind, locale)
+    return Cldr.duration_pattern(kind, locale)
+
+
+def coordinate_unit_name(locale: str = "en-US", form: str = "long") -> str | None:
+    """The coordinateUnit display name ("cardinal direction" /
+    "direction") per form (rhoella/rhoella#168); None for a locale the
+    package lacks."""
+    if _native_active():
+        return _native_call(_NATIVE.coordinate_unit_name, locale, form)
+    return Cldr.coordinate_unit_name(locale, form=form)
+
+
+def coordinate_unit_pattern(direction: str, locale: str = "en-US",
+                            form: str = "long") -> str | None:
+    """The coordinateUnit direction template ("{0} east") per form
+    (rhoella/rhoella#168); None for a locale the package lacks."""
+    if _native_active():
+        return _native_call(_NATIVE.coordinate_unit_pattern, direction, locale, form)
+    return Cldr.coordinate_unit_pattern(direction, locale, form=form)
+
+
 def number_symbols(locale: str) -> dict | None:
     """The number-symbol record for a locale (rhoella#25): decimal/
     group/plus/minus/percent signs, minimumGroupingDigits and the
