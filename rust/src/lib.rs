@@ -191,6 +191,31 @@ fn rbnf_rulesets(locale: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn date_interval_patterns(
+    locale: &str,
+    skeleton: &str,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::date_interval_patterns(locale, skeleton)
+        .map(|value| value.map(|v| v.to_string()))
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn date_interval_pattern(
+    locale: &str,
+    skeleton: &str,
+    greatest_difference: &str,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::date_interval_pattern(locale, skeleton, greatest_difference)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn interval_format_fallback(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::interval_format_fallback(locale).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn delimiters(locale: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::delimiters(locale)
         .map(json_option)
