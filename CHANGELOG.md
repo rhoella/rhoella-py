@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.24](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.24) — 2026-12-15
+
+The list-pattern width variants (rhoella/rhoella#167): `rhoella.list(items, locale, conj, style)` accepts `style: "short"` / `"narrow"` beside `"standard"` — CLDR's width tables (`"A, B, & C"` for en standard-short; ja's corner comma survives its short form), with a locale lacking the variant falling to the conjunction's base type, then to the bare `", "` join. The loud contract widens in place. Fixture to rhoella-cldr v0.2.13; the PyO3 bridge through the Rust core 0.3.25; the 855-case oracle (`test_list_styles.py`).
+
 ## [v0.3.23](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.23) — 2026-12-15
 
 The date interval formats (rhoella/rhoella#166): `rhoella.date_interval_patterns(locale, skeleton)`, `rhoella.date_interval_pattern(locale, skeleton, greatest_difference)` (a difference the skeleton lacks resolves to the locale's `intervalFormatFallback`), and `rhoella.interval_format_fallback(locale)` — the pure reader over the bundled fixture (synced to rhoella-cldr v0.2.12, 935 artifacts) and the PyO3 bridge through the Rust core 0.3.24, pinned by the 1,692-case oracle (`test_date_intervals.py`).

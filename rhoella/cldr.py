@@ -600,15 +600,24 @@ def list(items, locale: str = "en-US", conj: str = "and",
     (start/middle/end/"2" composition). Locales or types the package
     lacks fall back to the bare ", " join — the same fallback law as
     plurals."""
-    if style != "standard":
-        raise CldrError(f"unknown list style {_inspect(style)}")
-    type = LIST_TYPES.get(conj)
-    if type is None:
+    style_name = str(style)
+    if style_name not in ("standard", "short", "narrow"):
+        raise CldrError(
+            f"unknown list style {_inspect(style_name)} (standard, short, narrow)")
+    base_type = LIST_TYPES.get(conj)
+    if base_type is None:
         raise CldrError(f"unknown list conjunction {_inspect(conj)}")
+    # The width variants refine the conjunction's base type (en
+    # standard-short: "{0}, & {1}"); a locale that lacks the variant
+    # falls to the base type, then to the bare ", " join.
+    list_type = base_type if style_name == "standard" else f"{base_type}-{style_name}"
     key = _resolve(locale, list_locales())
     patterns = None
     if key is not None:
-        patterns = list_patterns().get(key, {}).get("types", {}).get(type)
+        types = list_patterns().get(key, {}).get("types", {})
+        patterns = types.get(list_type)
+        if patterns is None and style_name != "standard":
+            patterns = types.get(base_type)
     if not patterns:
         return ", ".join(str(item) for item in items)
     return _compose_list([str(item) for item in items], patterns)
