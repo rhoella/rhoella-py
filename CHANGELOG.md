@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.27](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.27) — 2026-12-15
+
+The RBNF fraction subset (rhoella/rhoella#170): `spellout` / `ordinal` accept decimals (canonical decimal text or a finite float) via the evaluator's fraction rules — the `x.x` improper and `0.x` proper rules render the integral part, the fraction digits, decimal patterns and referenced fraction rule sets; a ruleset with no fraction rule is loud (`no fraction rule for … in … (x.x, 0.x or x.0)`). The PyO3 bridge builds against the Rust core 0.3.28 (`spellout_decimal` / `ordinal_decimal`); the 5,360-case oracle (`test_rbnf_fractions.py`) pins the surface and runs in CI.
+
 ## [v0.3.26](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.26) — 2026-12-15
 
 The composed-unit vocabulary (rhoella/rhoella#168): `unit_sequence(items, locale, form)` composes already-localized unit quantities over the locale's unit listPattern at the width the form names (long → `unit`, short → `unit-short`, narrow → `unit-narrow`; the list law's `", "` join on a locale miss); `duration_pattern(kind, locale)` reads the durationUnit patterns (hm/hms/ms → “h:mm”/“h:mm:ss”/“m:ss”); `coordinate_unit_name(locale, form)` and `coordinate_unit_pattern(direction, locale, form)` read the coordinateUnit display names and the east/north/south/west templates. Quiet None lookups; loud for an unknown form, duration type, or direction. Fixture to rhoella-cldr v0.2.15; the PyO3 bridge through the Rust core 0.3.27; the 882-case oracle (`test_mixed_units.py`). Also wires the missed wave tests (date intervals, list styles, display kinds, number format) into CI.

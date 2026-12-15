@@ -41,7 +41,7 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "calendar_symbols", "display_name", "number_symbols",
                 "number_format", "plural_category", "list",
                 "unit_sequence", "duration_pattern", "coordinate_unit_name",
-                "coordinate_unit_pattern"):
+                "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -117,12 +117,10 @@ try:
     raise AssertionError("the loud contract did not raise")
 except CldrError as e:
     assert 'no baked rbnf data for locale "xx"' in str(e), e
-for call in (lambda: spellout(1.5), lambda: ordinal(1.5)):
-    try:
-        call()
-        raise AssertionError("the fractional contract did not raise")
-    except UnsupportedRuleError as e:
-        assert str(e) == "not an integer: 1.5", e
+assert spellout(1.5) == "one point five"
+assert ordinal(1.5) == "1.5"
+assert _native.spellout_decimal("1.5", "en-US", "spellout-cardinal") == spellout(1.5)
+assert _native.ordinal_decimal("1.5", "en-US", "spellout-ordinal") == ordinal(1.5)
 
 # The date/time format patterns: binding vs host routing — the loud
 # contract and the lookup-miss law included.

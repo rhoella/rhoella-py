@@ -171,6 +171,16 @@ fn coordinate_unit_pattern(
 }
 
 #[pyfunction]
+fn spellout_decimal(number: &str, locale: &str, ruleset: &str) -> PyResult<String> {
+    rhoella::spellout_decimal(number, locale, ruleset).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn ordinal_decimal(number: &str, locale: &str, ruleset: &str) -> PyResult<String> {
+    rhoella::ordinal_decimal(number, locale, ruleset).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_name(code: &str, locale: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::currency_name(code, locale).map_err(cldr_error)
 }
@@ -299,6 +309,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(currency_symbol, m)?)?;
     m.add_function(wrap_pyfunction!(currency_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(delimiters, m)?)?;
+    m.add_function(wrap_pyfunction!(spellout_decimal, m)?)?;
+    m.add_function(wrap_pyfunction!(ordinal_decimal, m)?)?;
     m.add_function(wrap_pyfunction!(spellout, m)?)?;
     m.add_function(wrap_pyfunction!(ordinal, m)?)?;
     m.add_function(wrap_pyfunction!(format_with_locale, m)?)?;
