@@ -62,8 +62,14 @@ def _package_reader() -> Reader | None:
     or None when it is not installed. The traversable resolves eagerly
     — a missing module must surface here, not inside the reader."""
     try:
-        from importlib.resources import files
-        root = files("rhoella_cldr")
+        # The data package resolves its own layout (the wheels ship the
+        # sealed package under data/) — its PATH export is the
+        # authoritative anchor.
+        from pathlib import Path as _Path
+
+        from rhoella_cldr import PATH as packaged_path
+        resolved = packaged_path() if callable(packaged_path) else packaged_path
+        root = _Path(str(resolved))
     except (ImportError, ModuleNotFoundError, FileNotFoundError, TypeError):
         return None
 

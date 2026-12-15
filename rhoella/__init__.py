@@ -966,7 +966,7 @@ class _Budget:
             raise ResolutionError("too many placeables")
 
 
-_SELECTOR_NUMBER = re.compile(r"\A-?\d+(?:\.\d+)?\Z")
+_SELECTOR_NUMBER = re.compile(r"\A-?[0-9]+(?:\.[0-9]+)?\Z")
 
 
 def _selector_plural_category(value: str, locale: str) -> str | None:

@@ -17,7 +17,7 @@ from fractions import Fraction
 
 RULES: dict[str, dict[str, str]] = {}
 
-_NUMBER = re.compile(r"\A-?(\d+)(?:\.(\d+))?\Z")
+_NUMBER = re.compile(r"\A-?([0-9]+)(?:\.([0-9]+))?\Z")
 _RELATION = re.compile(r"\A\s*([niwvftec])\s*(?:%\s*(\d+))?\s*(!?=)\s*(.+?)\s*\Z")
 _RANGE = re.compile(r"\A\s*(-?\d+(?:\.\d+)?)\s*\.\.\s*(-?\d+(?:\.\d+)?)\s*\Z")
 
