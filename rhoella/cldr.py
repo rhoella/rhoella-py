@@ -422,6 +422,52 @@ def date_skeleton(locale: str = "en-US", skeleton: str = "") -> str | None:
     return artifact.get("skeletons", {}).get(skeleton)
 
 
+def _date_intervals_locale(locale: str) -> str | None:
+    return _resolve(locale, _artifact_locale_keys("date-intervals"))
+
+
+def date_interval_patterns(locale: str, skeleton: str) -> dict | None:
+    """The date interval formats (cldr-dates-full's intervalFormats,
+    rhoella/rhoella#166): the skeleton greatest-difference map
+    ({"d": "MMM d – d, y", ...}). Rhoella owns the PATTERNS — the
+    {0}/{1} placeholders stay the host's to fill. None for a locale
+    the package lacks and for a skeleton the artifact lacks (a lookup
+    miss, not an error)."""
+    key = _date_intervals_locale(locale)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"date-intervals/{key}.json")
+    return artifact.get("skeletons", {}).get(skeleton)
+
+
+def date_interval_pattern(locale: str, skeleton: str,
+                          greatest_difference: str) -> str | None:
+    """The interval pattern for two datetimes whose greatest difference
+    is greatest_difference ("y"/"M"/"d"/"H"/"m"/"a"/...): the skeleton's
+    pattern for that component, or the locale's intervalFormatFallback
+    when the skeleton lacks the component (ICU's composition law).
+    None for a locale or skeleton the package lacks, and when no
+    fallback is prescribed."""
+    key = _date_intervals_locale(locale)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"date-intervals/{key}.json")
+    patterns = artifact.get("skeletons", {}).get(skeleton)
+    if patterns is None:
+        return None
+    return patterns.get(greatest_difference) or artifact.get("fallback")
+
+
+def interval_format_fallback(locale: str) -> str | None:
+    """The locale's intervalFormatFallback template ("{0} – {1}").
+    None for a locale the package lacks."""
+    key = _date_intervals_locale(locale)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"date-intervals/{key}.json")
+    return artifact.get("fallback")
+
+
 CURRENCY_FORMS = ("standard", "narrow")
 
 

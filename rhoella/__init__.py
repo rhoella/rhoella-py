@@ -1475,6 +1475,39 @@ def relative_time_pattern(field: str, count, locale: str = "en-US",
     return Cldr.relative_time_pattern(field, count, locale, direction)
 
 
+def date_interval_patterns(locale: str, skeleton: str) -> dict | None:
+    """The date interval formats (rhoella/rhoella#166): the skeleton
+    greatest-difference map ({"d": "MMM d – d, y", ...}). None for a
+    locale the package lacks (subtag ladder) or an unknown skeleton (a
+    lookup miss, not an error). The {0}/{1} placeholders stay the
+    host's to fill."""
+    if _native_active():
+        return _native_call(_NATIVE.date_interval_patterns, locale, skeleton)
+    return Cldr.date_interval_patterns(locale, skeleton)
+
+
+def date_interval_pattern(locale: str, skeleton: str,
+                          greatest_difference: str) -> str | None:
+    """The interval pattern for two datetimes whose greatest difference
+    is greatest_difference ("y"/"M"/"d"/"H"/"m"/"a"/...): the
+    skeleton's pattern for that component, or the locale's
+    intervalFormatFallback when the skeleton lacks the component. None
+    for a locale or skeleton the package lacks, and when no fallback is
+    prescribed."""
+    if _native_active():
+        return _native_call(_NATIVE.date_interval_pattern, locale, skeleton,
+                            greatest_difference)
+    return Cldr.date_interval_pattern(locale, skeleton, greatest_difference)
+
+
+def interval_format_fallback(locale: str) -> str | None:
+    """The locale's intervalFormatFallback template ("{0} – {1}").
+    None for a locale the package lacks."""
+    if _native_active():
+        return _native_call(_NATIVE.interval_format_fallback, locale)
+    return Cldr.interval_format_fallback(locale)
+
+
 def delimiters(locale: str) -> dict | None:
     """The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
     quotation_start/end and alternate_quotation_start/end — the
