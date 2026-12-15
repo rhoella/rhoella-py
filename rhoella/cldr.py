@@ -26,6 +26,15 @@ from ._inspect import inspect as _inspect
 
 LIST_TYPES = {"and": "standard", "or": "or", "unit": "unit"}
 
+# The calendar ids the package bakes (rhoella/rhoella#169): gregorian
+# plus the sixteen non-gregorian CLDR calendars.
+CALENDARS = [
+    "gregorian", "buddhist", "chinese", "coptic", "dangi", "ethiopic",
+    "ethiopic-amete-alem", "hebrew", "indian", "islamic", "islamic-civil",
+    "islamic-rgsa", "islamic-tbla", "islamic-umalqura", "japanese",
+    "persian", "roc",
+]
+
 NO_DATA_MESSAGE = (
     "no CLDR data available — install the rhoella-cldr package "
     "(pip install rhoella-cldr) or point the loader at a package "
@@ -174,13 +183,19 @@ def plural_rules(locale: str, type: str = "cardinal") -> dict | None:
     return table.get(_resolve(locale, list(table.keys())))
 
 
-def calendar_symbols(locale: str) -> dict | None:
-    """The gregorian calendar symbol tables for a locale (months, days,
-    dayPeriods — wide/abbreviated contexts, CLDR keys)."""
+def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
+    """The symbol tables for a calendar in a locale (rhoella/rhoella#169):
+    months, days, dayPeriods, quarters, eras — gregorian by default, plus
+    the sixteen non-gregorian CLDR calendars. None for a locale the
+    package lacks; an unknown calendar name raises CldrError."""
+    name = str(calendar)
+    if name not in CALENDARS:
+        raise CldrError(
+            f"unknown calendar {_inspect(name)} ({', '.join(CALENDARS)})")
     key = _resolve(locale, calendar_locales())
     if not key:
         return None
-    return _load_artifact(f"calendars/{key}.json")["gregorian"]
+    return _load_artifact(f"calendars/{key}.json")[name]
 
 
 def list_patterns() -> dict:

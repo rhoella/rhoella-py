@@ -1539,13 +1539,15 @@ def rbnf_rulesets(locale: str = "en-US") -> dict:
     return Cldr.rbnf_rulesets(locale)
 
 
-def calendar_symbols(locale: str) -> dict | None:
-    """The gregorian calendar symbol tables for a locale: months, days,
-    dayPeriods — wide/abbreviated contexts under their CLDR keys."""
+def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
+    """The symbol tables for a calendar in a locale (rhoella/rhoella#169):
+    months, days, dayPeriods, quarters, eras — gregorian by default, plus
+    the sixteen non-gregorian CLDR calendars. None for a locale the
+    package lacks; an unknown calendar name raises CldrError."""
     if _native_active():
-        value = _native_call(_NATIVE.calendar_symbols, locale)
+        value = _native_call(_NATIVE.calendar_symbols, locale, calendar)
         return _json.loads(value) if value is not None else None
-    return Cldr.calendar_symbols(locale)
+    return Cldr.calendar_symbols(locale, calendar)
 
 
 def display_name(code: str, locale: str = "en-US",
