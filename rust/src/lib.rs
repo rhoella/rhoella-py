@@ -144,6 +144,33 @@ fn unit_compound_pattern(
 }
 
 #[pyfunction]
+fn unit_sequence(items: &str, locale: &str, form: &str) -> PyResult<String> {
+    let items: Vec<String> = serde_json::from_str(items)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("ParseError: {e}")))?;
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    rhoella::cldr_data::unit_sequence(&refs, locale, form).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn duration_pattern(kind: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::duration_pattern(kind, locale).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn coordinate_unit_name(locale: &str, form: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::coordinate_unit_name(locale, form).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn coordinate_unit_pattern(
+    direction: &str,
+    locale: &str,
+    form: &str,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::coordinate_unit_pattern(direction, locale, form).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_name(code: &str, locale: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::currency_name(code, locale).map_err(cldr_error)
 }
@@ -258,6 +285,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(unit_name, m)?)?;
     m.add_function(wrap_pyfunction!(unit_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(unit_compound_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(unit_sequence, m)?)?;
+    m.add_function(wrap_pyfunction!(duration_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(coordinate_unit_name, m)?)?;
+    m.add_function(wrap_pyfunction!(coordinate_unit_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(rbnf_rulesets, m)?)?;
     m.add_function(wrap_pyfunction!(date_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(date_field_name, m)?)?;

@@ -44,6 +44,11 @@ jobs:
       - run: python3 test_date_formats.py
       - run: python3 test_date_fields.py
       - run: python3 test_punctuation.py
+      - run: python3 test_date_intervals.py
+      - run: python3 test_list_styles.py
+      - run: python3 test_display_kinds.py
+      - run: python3 test_number_format.py
+      - run: python3 test_mixed_units.py
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
       # maturin wheel) before its parity gate runs.
