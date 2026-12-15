@@ -34,6 +34,7 @@ FIXTURES = ROOT / "fixtures" / "cldr"
 checks = 0
 
 
+
 def assert_oracle_case(label, run, expected):
     if isinstance(expected, str):
         assert run() == expected, label
@@ -193,6 +194,22 @@ shutil.rmtree(corrupt_dir)
 # Reattach the clean fixture copy (the loader reset its caches).
 load_cldr_data(FIXTURES)
 
+
+def test_plural_operands_are_ascii_only():
+    """The numeric operand parse matches the Rust core's ASCII digit
+    class: a Unicode decimal digit (Khmer ១) is not a number — the
+    selector falls to its default arm, never a Python-wide int()
+    reading."""
+    from rhoella.plural_rules import PluralRules
+
+    assert PluralRules.category("១", "ru") == "other"
+    assert PluralRules.category("1", "ru") == "one"
+    assert PluralRules.category("2", "ru") == "few"
+    assert PluralRules.category("5", "ru") == "many"
+
+
+test_plural_operands_are_ascii_only()
+checks += 4
 # ---------------------------------------------------------------------------
 # The oracle: the Ruby reference's outputs over the full baked set.
 # ---------------------------------------------------------------------------
