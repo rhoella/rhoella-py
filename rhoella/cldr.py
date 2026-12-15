@@ -204,25 +204,52 @@ DISPLAY_KINDS = {
     "language": "languages", "languages": "languages",
     "script": "scripts", "scripts": "scripts",
     "territory": "territories", "territories": "territories",
+    # The setting vocabulary (rhoella/rhoella#171).
+    "key": "keys", "keys": "keys", "type": "types", "types": "types",
 }
 
 
 def display_name(code: str, locale: str = "en-US",
                  kind: str = "language") -> str | None:
-    """The display name for a code (language, script or territory) in a
-    locale (rhoella#39): display_name("de", "fr") → "allemand". None for
-    a code or locale the package lacks — the locale-function fallback
-    law; an unknown kind raises the named error."""
+    """The display name for a code (language, script, territory, or the
+    setting vocabulary: key / type — rhoella#171) in a locale
+    (rhoella#39): display_name("de", "fr") → "allemand". A setting
+    VALUE is addressed by its compound "key@value" code
+    ("calendar@buddhist") — the types map is nested. None for a code or
+    locale the package lacks — the locale-function fallback law; an
+    unknown kind raises the named error."""
     table = DISPLAY_KINDS.get(kind)
     if table is None:
         raise CldrError(
-            f"unknown display-name kind {_inspect(kind)} (language, script, territory)")
+            f"unknown display-name kind {_inspect(kind)} (language, script, territory, key, type)")
     keys = _artifact_locale_keys("display-names")
     key = _resolve(locale, keys)
     if key is None:
         return None
-    entries = _load_artifact(f"display-names/{key}.json").get(table) or {}
+    artifact = _load_artifact(f"display-names/{key}.json")
+    if table == "types":
+        type_key, sep, type_value = str(code).partition("@")
+        if not sep:
+            return None
+        return (artifact.get("types") or {}).get(type_key, {}).get(type_value)
+    entries = artifact.get(table) or {}
     return entries.get(code)
+
+
+def code_pattern(kind: str, locale: str = "en-US") -> str | None:
+    """The code pattern for a display-name kind (rhoella/rhoella#171):
+    "Language: {0}" / "Script: {0}" / "Region: {0}" — the {0} stays the
+    host's to fill. None for a locale the package lacks; an unknown
+    kind raises the named error."""
+    if kind not in ("language", "script", "territory"):
+        raise CldrError(
+            f"unknown code pattern kind {_inspect(kind)} (language, script, territory)")
+    keys = _artifact_locale_keys("display-names")
+    key = _resolve(locale, keys)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"display-names/{key}.json")
+    return (artifact.get("code_patterns") or {}).get(kind)
 
 
 # The unit vocabulary (the units-domain model): the localized display

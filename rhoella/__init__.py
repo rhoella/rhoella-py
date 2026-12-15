@@ -1548,6 +1548,14 @@ def display_name(code: str, locale: str = "en-US",
         return _native_call(_NATIVE.display_name, code, locale, kind)
     return Cldr.display_name(code, locale, kind=kind)
 
+def code_pattern(kind: str, locale: str = "en-US") -> str | None:
+    """The code pattern for a display-name kind (rhoella/rhoella#171):
+    "Language: {0}" / "Script: {0}" / "Region: {0}" — the {0} stays the
+    host's to fill."""
+    if _native_active():
+        return _native_call(_NATIVE.code_pattern, kind, locale)
+    return Cldr.code_pattern(kind, locale)
+
 
 def unit_name(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
     """The unit vocabulary (the units-domain model): the unit's display

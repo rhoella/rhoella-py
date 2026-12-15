@@ -119,6 +119,11 @@ fn display_name(code: &str, locale: &str, kind: &str) -> PyResult<Option<String>
 }
 
 #[pyfunction]
+fn code_pattern(kind: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::code_pattern(kind, locale).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn unit_name(unit: &str, locale: &str, form: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::unit_name(unit, locale, form).map_err(cldr_error)
 }
@@ -249,6 +254,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(number_format, m)?)?;
     m.add_function(wrap_pyfunction!(rbnf, m)?)?;
     m.add_function(wrap_pyfunction!(display_name, m)?)?;
+    m.add_function(wrap_pyfunction!(code_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(unit_name, m)?)?;
     m.add_function(wrap_pyfunction!(unit_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(unit_compound_pattern, m)?)?;
