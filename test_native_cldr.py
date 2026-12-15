@@ -52,7 +52,8 @@ for locale in ("en", "fr", "de", "ja"):
     for n in (0, 1, 2, 5, 21, 100):
         assert _native.spellout(n, locale, "spellout-cardinal") == spellout(n, locale=locale), (locale, n)
         assert _native.ordinal(n, locale, "spellout-ordinal") == ordinal(n, locale=locale), (locale, n)
-    assert json.loads(_native.calendar_symbols(locale)) == calendar_symbols(locale), locale
+    assert json.loads(_native.calendar_symbols(locale, "gregorian")) == calendar_symbols(locale), locale
+    assert json.loads(_native.calendar_symbols(locale, "hebrew")) == calendar_symbols(locale, "hebrew"), locale
     assert _native.display_name("de", locale, "language") == display_name("de", locale=locale), locale
     assert json.loads(_native.number_format(locale)) == number_format(locale), locale
 

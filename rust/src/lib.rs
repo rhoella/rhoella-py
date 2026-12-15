@@ -81,8 +81,10 @@ fn plural_category(number: &str, locale: &str, plural_type: &str) -> PyResult<St
 }
 
 #[pyfunction]
-fn calendar_symbols(locale: &str) -> PyResult<Option<String>> {
-    rhoella::cldr_data::calendar_symbols(locale).map(json_option).map_err(cldr_error)
+fn calendar_symbols(locale: &str, calendar: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::calendar_symbols_in(locale, calendar)
+        .map(json_option)
+        .map_err(cldr_error)
 }
 
 #[pyfunction]

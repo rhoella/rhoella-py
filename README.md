@@ -26,6 +26,7 @@ NUMBER default registry and the engine API:
     list(["ISO", "IEC", "ITU"])         # ISO, IEC, and ITU
     plural_category("1", "en-US")       # one
     calendar_symbols("en")              # months / days / dayPeriods
+    calendar_symbols("en", "hebrew")    # non-gregorian calendar tables
     unit_name("length-kilometer", "de")     # Kilometer
     unit_pattern("length-kilometer", count=3)   # {0} Kilometer
     unit_compound_pattern("per", locale="de")   # {0} pro {1}
