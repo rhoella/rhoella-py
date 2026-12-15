@@ -1369,30 +1369,40 @@ def format(pattern: str, variables: dict | None = None,
 # install — loud, never silently wrong.
 # ---------------------------------------------------------------------------
 
-def spellout(number: int, locale: str = "en-US",
+def spellout(number, locale: str = "en-US",
              ruleset: str = "spellout-cardinal") -> str:
     """RBNF-backed number spelling: rhoella.spellout(42, locale="ja") →
     "四十二". `ruleset` selects a baked ruleset ("spellout-cardinal" is
     the locale's citation cardinal; "spellout-ordinal" and friends are
-    addressable). Raises rhoella.CldrError for locales or rulesets the
-    package lacks and for rule syntax beyond the evaluator's documented
-    subset — never silently wrong."""
-    if not isinstance(number, int):
-        raise UnsupportedRuleError(f"not an integer: {_inspect(number)}")
+    addressable). A decimal number (float or decimal string — the
+    fraction subset, rhoella#170) spells the fraction rules. Raises
+    rhoella.CldrError for locales or rulesets the package lacks and
+    for rule syntax beyond the evaluator's documented subset — never
+    silently wrong."""
+    if isinstance(number, bool) or not isinstance(number, (int, float, str)):
+        raise UnsupportedRuleError(f"not a number: {_inspect(number)}")
     if _native_active():
-        return _native_call(_NATIVE.spellout, number, locale, ruleset)
+        if isinstance(number, int):
+            return _native_call(_NATIVE.spellout, number, locale, ruleset)
+        bound = getattr(_NATIVE, "spellout_decimal", None)
+        if bound is not None:
+            return _native_call(bound, str(number), locale, ruleset)
     return Cldr.spellout(number, locale=locale, ruleset=ruleset)
 
 
-def ordinal(number: int, locale: str = "en-US",
+def ordinal(number, locale: str = "en-US",
             ruleset: str = "spellout-ordinal") -> str:
     """The ordinal surface: rhoella.ordinal(1) → "first"; ja/zh
     ordinate forms come from their baked roles. `ruleset` selects a
     baked ruleset (default "spellout-ordinal", the citation ordinal)."""
-    if not isinstance(number, int):
-        raise UnsupportedRuleError(f"not an integer: {_inspect(number)}")
+    if isinstance(number, bool) or not isinstance(number, (int, float, str)):
+        raise UnsupportedRuleError(f"not a number: {_inspect(number)}")
     if _native_active():
-        return _native_call(_NATIVE.ordinal, number, locale, ruleset)
+        if isinstance(number, int):
+            return _native_call(_NATIVE.ordinal, number, locale, ruleset)
+        bound = getattr(_NATIVE, "ordinal_decimal", None)
+        if bound is not None:
+            return _native_call(bound, str(number), locale, ruleset)
     return Cldr.ordinal(number, locale=locale, ruleset=ruleset)
 
 

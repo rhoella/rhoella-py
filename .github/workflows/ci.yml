@@ -44,6 +44,7 @@ jobs:
       - run: python3 test_date_formats.py
       - run: python3 test_date_fields.py
       - run: python3 test_punctuation.py
+      - run: python3 test_rbnf_fractions.py
       - run: python3 test_date_intervals.py
       - run: python3 test_list_styles.py
       - run: python3 test_display_kinds.py

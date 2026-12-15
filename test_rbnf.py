@@ -49,14 +49,17 @@ try:
 except CldrError as e:
     assert 'no baked rbnf data for locale "xx"' in str(e), f"unexpected error: {e}"
 
-# A fractional number is loud through both citation surfaces, with the
-# reference's message (the pure evaluator and the host pre-check agree).
-for call in (lambda: spellout(1.5), lambda: ordinal(1.5)):
-    try:
-        call()
-        raise AssertionError("the fractional contract did not raise")
-    except UnsupportedRuleError as e:
-        assert str(e) == "not an integer: 1.5", f"unexpected error: {e}"
+# The fraction subset (rhoella#170): a fractional number spells through
+# the ruleset's fraction rule; a ruleset with no fraction rule is loud
+# with the reference's message.
+assert spellout(1.5) == "one point five", spellout(1.5)
+assert ordinal(1.5) == "1.5", ordinal(1.5)
+assert spellout(0.5, locale="uk") == "пʼять десятих"
+try:
+    spellout(1.5, ruleset="spellout-numbering")
+    raise AssertionError("the unsupported fraction contract did not raise")
+except UnsupportedRuleError as e:
+    assert str(e) == "no fraction rule for 1.5 in %spellout-numbering (x.x, 0.x or x.0)", e
 
 assert checked > 14_000, f"oracle coverage collapsed: {checked}"
 assert rendered > 14_000, f"render coverage collapsed: {rendered}"
