@@ -171,10 +171,12 @@ try:
 except CldrError:
     pass
 try:
-    list([], style="short")
+    # rhoella#167: "short" is a valid style now; an unknown style is the loud row.
+    assert list(["a", "b"], style="short") == "a & b"
+    list([], style="compact")
     raise AssertionError("expected CldrError")
-except CldrError:
-    pass
+except CldrError as err:
+    assert 'unknown list style "compact" (standard, short, narrow)' in str(err), str(err)
 checks += 4
 
 # The checksum seal: a corrupted artifact copy fails loudly at attach
