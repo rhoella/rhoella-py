@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.32](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.32) — 2026-12-16
+
+The currency fraction metadata (rhoella/rhoella#193): `currency_fraction(code)` reads the resolved fraction record for a currency — `digits`, `rounding`, `cash_digits`, `cash_rounding` (TR35's defaults applied: the cash fields fall to the regular values). A code the table does not list falls to the default record (digits 2, rounding 0); never None. Fixture to rhoella-cldr v0.2.20; the PyO3 bridge through the Rust core 0.3.33; the 82-case oracle (`test_currency_fractions.py`) pins the surface and runs in CI.
+
 ## [v0.3.31](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.31) — 2026-12-16
 
 The week data vocabulary (rhoella/rhoella#190): `week_data(locale="en-US")` reads the resolved weekData record for a locale — `region` (the explicit region subtag, else the likelySubtags region, else `001`), `first_day`, `min_days`, `weekend_start`, `weekend_end` (the territory tables over the `001` defaults) and `week_of_preference` (the language-keyed designation order). None for a locale the package lacks. Fixture to rhoella-cldr v0.2.19; the PyO3 bridge through the Rust core 0.3.32; the 105-case oracle (`test_week_data.py`) pins the surface and runs in CI.

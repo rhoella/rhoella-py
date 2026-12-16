@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, currency_fraction, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -27,6 +27,7 @@ NUMBER default registry and the engine API:
     plural_category("1", "en-US")       # one
     plural_range(1, 2, "ru")            # few — 1–2 дня (plural ranges)
     week_data("en-GB")["first_day"]     # mon — the week starts Monday (week data)
+    currency_fraction("JPY")["digits"]  # 0 — zero fraction digits (currency fractions)
     calendar_symbols("en")              # months / days / dayPeriods
     calendar_symbols("en", "hebrew")    # non-gregorian calendar tables
     time_zone_name("America/New_York")  # Eastern Time (time zone names)

@@ -1739,6 +1739,16 @@ def week_data(locale: str = "en-US") -> dict | None:
     return Cldr.week_data(locale)
 
 
+def currency_fraction(code: str) -> dict:
+    """The currency fraction metadata for a code (rhoella/rhoella#193):
+    the resolved record — digits, rounding, cash_digits, cash_rounding —
+    from the global currency-fractions.json table. A code the table does
+    not list falls to the default record (the TR35 default rule)."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.currency_fraction, code))
+    return Cldr.currency_fraction(code)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern
