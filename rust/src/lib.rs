@@ -86,6 +86,13 @@ fn plural_range(start: &str, end: &str, locale: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn week_data(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::week_data(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn calendar_symbols(locale: &str, calendar: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::calendar_symbols_in(locale, calendar)
         .map(json_option)
@@ -329,6 +336,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plural_rules, m)?)?;
     m.add_function(wrap_pyfunction!(plural_category, m)?)?;
     m.add_function(wrap_pyfunction!(plural_range, m)?)?;
+    m.add_function(wrap_pyfunction!(week_data, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_symbols, m)?)?;
     m.add_function(wrap_pyfunction!(list_patterns, m)?)?;
     m.add_function(wrap_pyfunction!(list, m)?)?;

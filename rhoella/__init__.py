@@ -1728,6 +1728,17 @@ def plural_range(start, end, locale: str = "en-US") -> str:
     return Cldr.plural_range(start, end, locale)
 
 
+def week_data(locale: str = "en-US") -> dict | None:
+    """The week vocabulary for a locale (rhoella/rhoella#190): the
+    resolved weekData record — region, first_day, min_days,
+    weekend_start, weekend_end and week_of_preference. None for a locale
+    the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.week_data, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.week_data(locale)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern
