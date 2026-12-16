@@ -260,6 +260,43 @@ fn interval_format_fallback(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn time_zone_name(
+    zone: &str,
+    locale: &str,
+    width: &str,
+    kind: &str,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::time_zone_name(zone, locale, width, kind).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn time_zone_exemplar_city(zone: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::time_zone_exemplar_city(zone, locale).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn metazone_name(
+    metazone: &str,
+    locale: &str,
+    width: &str,
+    kind: &str,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::metazone_name(metazone, locale, width, kind).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn time_zone_formats(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::time_zone_formats(locale)
+        .map(|value| value.map(|v| v.to_string()))
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn time_zone_metazone(zone: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::time_zone_metazone(zone).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn delimiters(locale: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::delimiters(locale)
         .map(json_option)
@@ -306,6 +343,11 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(date_field_name, m)?)?;
     m.add_function(wrap_pyfunction!(relative_date, m)?)?;
     m.add_function(wrap_pyfunction!(relative_time_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(time_zone_name, m)?)?;
+    m.add_function(wrap_pyfunction!(time_zone_exemplar_city, m)?)?;
+    m.add_function(wrap_pyfunction!(metazone_name, m)?)?;
+    m.add_function(wrap_pyfunction!(time_zone_formats, m)?)?;
+    m.add_function(wrap_pyfunction!(time_zone_metazone, m)?)?;
     m.add_function(wrap_pyfunction!(date_skeleton, m)?)?;
     m.add_function(wrap_pyfunction!(currency_name, m)?)?;
     m.add_function(wrap_pyfunction!(currency_symbol, m)?)?;

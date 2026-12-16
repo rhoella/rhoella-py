@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.29](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.29) — 2026-12-16
+
+The time zone names vocabulary (rhoella/rhoella#184): `time_zone_name(zone, locale = "en-US", width = "long", kind = "generic")` — the zone's own table name when the locale carries one (CLDR 49: Etc/UTC), else the name of the zone's current metazone; `time_zone_exemplar_city(zone, locale="en-US")`; `metazone_name(metazone, locale="en-US", width="long", kind="generic")`; `time_zone_formats(locale="en-US")`; and `time_zone_metazone(zone)` (the derived current zone → metazone map, 415 zones). Widths `long`/`short`, kinds `generic`/`standard`/`daylight`; an unknown width or kind raises `CldrError`, an unknown zone/locale/metazone returns None. Fixture to rhoella-cldr v0.2.17; the PyO3 bridge builds against the Rust core 0.3.30; the 8,197-case oracle (`test_time_zones.py`) pins the surface and runs in CI.
+
 ## [v0.3.28](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.28) — 2026-12-16
 
 The non-gregorian calendars (rhoella/rhoella#169): `calendar_symbols(locale, calendar="gregorian")` reads any of the seventeen baked CLDR calendars — gregorian plus the sixteen non-gregorian calendars (`buddhist`, `chinese`, `coptic`, `dangi`, `ethiopic`, `ethiopic-amete-alem`, `hebrew`, `indian`, `islamic`, `islamic-civil`, `islamic-rgsa`, `islamic-tbla`, `islamic-umalqura`, `japanese`, `persian`, `roc`) — each a months/days/dayPeriods/quarters/eras table; the default stays gregorian. An unknown calendar name raises `CldrError` (`unknown calendar "mayan" (gregorian, …)`); a locale the package lacks returns None. Fixture to rhoella-cldr v0.2.16; the PyO3 bridge builds against the Rust core 0.3.29 (`calendar_symbols(locale, calendar)`); the 1,836-case oracle (`test_calendar.py`) pins the surface and runs in CI.

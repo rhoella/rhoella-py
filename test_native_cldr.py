@@ -27,6 +27,8 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
+                     metazone_name, time_zone_exemplar_city, time_zone_formats,
+                     time_zone_metazone, time_zone_name,
                      CldrError, UnsupportedRuleError)
 
 # The routing table: every surface whose host export routes native must
@@ -41,7 +43,9 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "calendar_symbols", "display_name", "number_symbols",
                 "number_format", "plural_category", "list",
                 "unit_sequence", "duration_pattern", "coordinate_unit_name",
-                "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal"):
+                "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal",
+                "time_zone_name", "time_zone_exemplar_city", "metazone_name",
+                "time_zone_formats", "time_zone_metazone"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -56,6 +60,15 @@ for locale in ("en", "fr", "de", "ja"):
     assert json.loads(_native.calendar_symbols(locale, "hebrew")) == calendar_symbols(locale, "hebrew"), locale
     assert _native.display_name("de", locale, "language") == display_name("de", locale=locale), locale
     assert json.loads(_native.number_format(locale)) == number_format(locale), locale
+    assert _native.time_zone_name("America/New_York", locale, "long", "generic") == \
+        time_zone_name("America/New_York", locale), locale
+    assert _native.time_zone_exemplar_city("America/New_York", locale) == \
+        time_zone_exemplar_city("America/New_York", locale), locale
+
+assert _native.metazone_name("America_Eastern", "en", "long", "generic") == \
+    metazone_name("America_Eastern", "en")
+assert json.loads(_native.time_zone_formats("en")) == time_zone_formats("en")
+assert _native.time_zone_metazone("America/New_York") == time_zone_metazone("America/New_York")
 
 assert _native.plural_category("1", "ru", "cardinal") == plural_category("1", "ru")
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])

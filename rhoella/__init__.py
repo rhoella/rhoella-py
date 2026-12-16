@@ -1485,6 +1485,50 @@ def relative_time_pattern(field: str, count, locale: str = "en-US",
     return Cldr.relative_time_pattern(field, count, locale, direction)
 
 
+def time_zone_name(zone: str, locale: str = "en-US", width: str = "long",
+                   kind: str = "generic") -> str | None:
+    """The localized name for a time zone (rhoella/rhoella#184): the
+    zone's own table name when the locale carries one (CLDR 49:
+    Etc/UTC), else the name of the zone's current metazone. None for a
+    zone or locale the package lacks; an unknown width or kind raises
+    CldrError."""
+    if _native_active():
+        return _native_call(_NATIVE.time_zone_name, zone, locale, width, kind)
+    return Cldr.time_zone_name(zone, locale, width, kind)
+
+
+def time_zone_exemplar_city(zone: str, locale: str = "en-US") -> str | None:
+    """The locale's exemplar city for a time zone (rhoella/rhoella#184)."""
+    if _native_active():
+        return _native_call(_NATIVE.time_zone_exemplar_city, zone, locale)
+    return Cldr.time_zone_exemplar_city(zone, locale)
+
+
+def metazone_name(metazone: str, locale: str = "en-US", width: str = "long",
+                  kind: str = "generic") -> str | None:
+    """The localized name of a CLDR metazone (rhoella/rhoella#184)."""
+    if _native_active():
+        return _native_call(_NATIVE.metazone_name, metazone, locale, width, kind)
+    return Cldr.metazone_name(metazone, locale, width, kind)
+
+
+def time_zone_formats(locale: str = "en-US") -> dict | None:
+    """The locale's time zone format templates (rhoella/rhoella#184)."""
+    if _native_active():
+        value = _native_call(_NATIVE.time_zone_formats, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.time_zone_formats(locale)
+
+
+def time_zone_metazone(zone: str) -> str | None:
+    """The current metazone of a time zone (rhoella/rhoella#184): the
+    derived zone → metazone map. None for a zone the package does not
+    map."""
+    if _native_active():
+        return _native_call(_NATIVE.time_zone_metazone, zone)
+    return Cldr.time_zone_metazone(zone)
+
+
 def date_interval_patterns(locale: str, skeleton: str) -> dict | None:
     """The date interval formats (rhoella/rhoella#166): the skeleton
     greatest-difference map ({"d": "MMM d – d, y", ...}). None for a
