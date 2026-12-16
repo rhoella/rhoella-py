@@ -216,6 +216,16 @@ def week_data(locale: str = "en-US") -> dict | None:
     return table.get(key) if key else None
 
 
+def currency_fraction(code: str) -> dict:
+    """The currency fraction metadata for a code (rhoella/rhoella#193):
+    the resolved record — digits, rounding, cash_digits, cash_rounding —
+    from the global currency-fractions.json table. A code the table does
+    not list falls to the default record (the TR35 default rule); never
+    None."""
+    artifact = _load_artifact("currency-fractions.json")
+    return artifact["fractions"].get(code) or artifact["default"]
+
+
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
     """The symbol tables for a calendar in a locale (rhoella/rhoella#169):
     months, days, dayPeriods, quarters, eras — gregorian by default, plus
