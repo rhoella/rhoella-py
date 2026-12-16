@@ -1716,6 +1716,18 @@ def plural_category(number, locale: str = "en-US",
     return PluralRules.category(number, locale, type)
 
 
+def plural_range(start, end, locale: str = "en-US") -> str:
+    """The CLDR plural category for a range (rhoella/rhoella#187): the
+    TR35 plural-ranges table maps a <start, end> plural-category pair to
+    the category of the range; each of start/end is a number (the
+    category derives through the plural rules) or a category name; a
+    missing pair — or a locale the table lacks — falls to the TR35
+    default: the end category."""
+    if _native_active():
+        return _native_call(_NATIVE.plural_range, str(start), str(end), locale)
+    return Cldr.plural_range(start, end, locale)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern

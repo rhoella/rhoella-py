@@ -187,6 +187,24 @@ def plural_rules(locale: str, type: str = "cardinal") -> dict | None:
     return table.get(_resolve(locale, list(table.keys())))
 
 
+def plural_range(start, end, locale: str = "en-US") -> str:
+    """The CLDR plural category for a range (rhoella/rhoella#187): the
+    TR35 plural-ranges table maps a <start, end> plural-category pair to
+    the category of the range. Each of start/end is a number (the
+    category derives through the plural rules) or a category name; a
+    pair the table omits — or a locale the table does not carry — falls
+    to the TR35 default: the end category. Never None; an unknown
+    category name raises CldrError."""
+    start_category = _count_category(start, locale)
+    end_category = _count_category(end, locale)
+    table = _load_artifact("plural-ranges.json")["locales"]
+    key = _resolve(locale, list(table.keys()))
+    record = table.get(key) if key else None
+    if record is None:
+        return end_category
+    return record.get(f"{start_category}+{end_category}", end_category)
+
+
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
     """The symbol tables for a calendar in a locale (rhoella/rhoella#169):
     months, days, dayPeriods, quarters, eras — gregorian by default, plus
@@ -313,7 +331,7 @@ def _unit_entry(unit: str, locale: str, form: str) -> dict | None:
     return entry
 
 
-def _unit_category(count, locale: str) -> str:
+def _count_category(count, locale: str) -> str:
     name = str(count)
     stripped = name.strip()
     numeric = stripped.startswith("-") or stripped.replace(".", "", 1).isdigit()
@@ -342,7 +360,7 @@ def unit_pattern(unit: str, count, locale: str = "en-US",
     entry = _unit_entry(unit, locale, form)
     if entry is None:
         return None
-    category = _unit_category(count, locale)
+    category = _count_category(count, locale)
     patterns = entry.get("patterns") or {}
     pattern = patterns.get(category) or patterns.get("other")
     if pattern is None:
@@ -415,7 +433,7 @@ def relative_time_pattern(field: str, count, locale: str = "en-US",
     entry = _date_field_entry(field, locale)
     if entry is None:
         return None
-    category = _unit_category(count, locale)
+    category = _count_category(count, locale)
     key = _date_field_locale(locale)
     table = (entry.get("relativeTime") or {}).get(direction) or {}
     pattern = table.get(category) or table.get("other")
@@ -651,7 +669,7 @@ def currency_pattern(code: str, count, locale: str = "en-US") -> str | None:
     entry = _currency_entry(code, locale)
     if entry is None:
         return None
-    category = _unit_category(count, locale)
+    category = _count_category(count, locale)
     patterns = entry.get("patterns") or {}
     pattern = patterns.get(category) or patterns.get("other")
     if pattern is None:
@@ -684,7 +702,7 @@ def unit_compound_pattern(compound: str, count=None, locale: str = "en-US",
             f"(form {_inspect(form)}, locale {_inspect(key)})")
     if count is None:
         return table.get(compound)
-    category = _unit_category(count, locale)
+    category = _count_category(count, locale)
     counts = table.get(f"{compound}_counts") or {}
     return counts.get(category) or counts.get("other") or table.get(compound)
 
