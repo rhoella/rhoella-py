@@ -24,6 +24,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      relative_time_pattern,
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
+                     plural_range,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
@@ -45,7 +46,7 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "unit_sequence", "duration_pattern", "coordinate_unit_name",
                 "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal",
                 "time_zone_name", "time_zone_exemplar_city", "metazone_name",
-                "time_zone_formats", "time_zone_metazone"):
+                "time_zone_formats", "time_zone_metazone", "plural_range"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -71,6 +72,11 @@ assert json.loads(_native.time_zone_formats("en")) == time_zone_formats("en")
 assert _native.time_zone_metazone("America/New_York") == time_zone_metazone("America/New_York")
 
 assert _native.plural_category("1", "ru", "cardinal") == plural_category("1", "ru")
+for locale in ("en", "ru", "pl", "ar", "bo", "xx"):
+    for start, end in (("one", "other"), ("one", "one"), ("other", "one"), ("zero", "two")):
+        assert _native.plural_range(start, end, locale) == plural_range(start, end, locale), \
+            (locale, start, end)
+    assert _native.plural_range("1", "2", locale) == plural_range(1, 2, locale), locale
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])
 assert _native.cldr_verify() is True
 

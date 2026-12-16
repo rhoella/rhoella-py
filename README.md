@@ -19,12 +19,13 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
     list(["ISO", "IEC", "ITU"])         # ISO, IEC, and ITU
     plural_category("1", "en-US")       # one
+    plural_range(1, 2, "ru")            # few — 1–2 дня (plural ranges)
     calendar_symbols("en")              # months / days / dayPeriods
     calendar_symbols("en", "hebrew")    # non-gregorian calendar tables
     time_zone_name("America/New_York")  # Eastern Time (time zone names)
