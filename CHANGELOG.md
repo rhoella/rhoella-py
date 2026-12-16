@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.33](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.33) — 2026-12-17
+
+The supplemental calendar vocabulary (rhoella/rhoella#196): `calendar_preference(locale="en-US")` reads the territory's ordered list of commonly used CLDR calendars, and `time_data(locale="en-US")` reads the hour-cycle preference record — `preferred` (the `j` symbol's hour cycle) and `allowed` (the tokens in preference order). None for a locale the package lacks. Fixture to rhoella-cldr v0.2.21; the PyO3 bridge through the Rust core 0.3.34; the 210-case oracle (`test_calendar_supplemental.py`) pins the surfaces and runs in CI.
+
 ## [v0.3.32](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.32) — 2026-12-16
 
 The currency fraction metadata (rhoella/rhoella#193): `currency_fraction(code)` reads the resolved fraction record for a currency — `digits`, `rounding`, `cash_digits`, `cash_rounding` (TR35's defaults applied: the cash fields fall to the regular values). A code the table does not list falls to the default record (digits 2, rounding 0); never None. Fixture to rhoella-cldr v0.2.20; the PyO3 bridge through the Rust core 0.3.33; the 82-case oracle (`test_currency_fractions.py`) pins the surface and runs in CI.

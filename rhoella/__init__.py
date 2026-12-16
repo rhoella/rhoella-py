@@ -1749,6 +1749,26 @@ def currency_fraction(code: str) -> dict:
     return Cldr.currency_fraction(code)
 
 
+def calendar_preference(locale: str = "en-US") -> list | None:
+    """The calendar preference list for a locale (rhoella/rhoella#196):
+    the territory's ordered list of commonly used CLDR calendars. None
+    for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.calendar_preference, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.calendar_preference(locale)
+
+
+def time_data(locale: str = "en-US") -> dict | None:
+    """The hour-cycle preference record for a locale (rhoella/rhoella#196):
+    {"preferred": ..., "allowed": [...]}. None for a locale the package
+    lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.time_data, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.time_data(locale)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern
