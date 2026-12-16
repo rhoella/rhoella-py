@@ -51,6 +51,7 @@ jobs:
       - run: python3 test_number_format.py
       - run: python3 test_mixed_units.py
       - run: python3 test_calendar.py
+      - run: python3 test_time_zones.py
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
       # maturin wheel) before its parity gate runs.

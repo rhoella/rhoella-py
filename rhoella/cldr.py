@@ -35,6 +35,10 @@ CALENDARS = [
     "persian", "roc",
 ]
 
+# The time-zone name widths and kinds the package bakes (rhoella/rhoella#184).
+TIME_ZONE_WIDTHS = ("long", "short")
+TIME_ZONE_KINDS = ("generic", "standard", "daylight")
+
 NO_DATA_MESSAGE = (
     "no CLDR data available — install the rhoella-cldr package "
     "(pip install rhoella-cldr) or point the loader at a package "
@@ -420,6 +424,83 @@ def relative_time_pattern(field: str, count, locale: str = "en-US",
             f"no {_inspect(category)} {direction} pattern for field "
             f"{_inspect(field)} (locale {_inspect(key)})")
     return pattern
+
+
+def _time_zone_width_kind(width, kind) -> tuple[str, str]:
+    name = str(width)
+    if name not in TIME_ZONE_WIDTHS:
+        raise CldrError(f"unknown time zone width {_inspect(name)} (long, short)")
+    label = str(kind)
+    if label not in TIME_ZONE_KINDS:
+        raise CldrError(
+            f"unknown time zone kind {_inspect(label)} "
+            "(generic, standard, daylight)")
+    return name, label
+
+
+def _time_zone_locale(locale: str) -> str | None:
+    return _resolve(locale, _artifact_locale_keys("time-zones"))
+
+
+def time_zone_metazone(zone: str) -> str | None:
+    """The current metazone of a time zone (rhoella/rhoella#184): the
+    derived zone → metazone map. None for a zone the package does not
+    map."""
+    return (_load_artifact("time-zone-metazones.json")
+            .get("metazones", {}).get(str(zone)))
+
+
+def time_zone_name(zone: str, locale: str = "en-US", width: str = "long",
+                   kind: str = "generic") -> str | None:
+    """The localized name for a time zone (rhoella/rhoella#184): the
+    zone's own table name when the locale carries one (CLDR 49:
+    Etc/UTC), else the name of the zone's current metazone. None for a
+    zone or locale the package lacks; an unknown width or kind raises
+    CldrError."""
+    width_name, kind_name = _time_zone_width_kind(width, kind)
+    key = _time_zone_locale(locale)
+    if key is None:
+        return None
+    record = _load_artifact(f"time-zones/{key}.json")
+    own = (((record.get("zones") or {}).get(str(zone)) or {})
+           .get(width_name, {}).get(kind_name))
+    if own:
+        return own
+    metazone = time_zone_metazone(zone)
+    if metazone is None:
+        return None
+    return (((record.get("metazones") or {}).get(metazone) or {})
+            .get(width_name, {}).get(kind_name))
+
+
+def time_zone_exemplar_city(zone: str, locale: str = "en-US") -> str | None:
+    """The locale's exemplar city for a time zone (rhoella/rhoella#184)."""
+    key = _time_zone_locale(locale)
+    if key is None:
+        return None
+    record = _load_artifact(f"time-zones/{key}.json")
+    entry = (record.get("zones") or {}).get(str(zone)) or {}
+    return entry.get("exemplar_city")
+
+
+def metazone_name(metazone: str, locale: str = "en-US", width: str = "long",
+                  kind: str = "generic") -> str | None:
+    """The localized name of a CLDR metazone (rhoella/rhoella#184)."""
+    width_name, kind_name = _time_zone_width_kind(width, kind)
+    key = _time_zone_locale(locale)
+    if key is None:
+        return None
+    record = _load_artifact(f"time-zones/{key}.json")
+    return (((record.get("metazones") or {}).get(str(metazone)) or {})
+            .get(width_name, {}).get(kind_name))
+
+
+def time_zone_formats(locale: str = "en-US") -> dict | None:
+    """The locale's time zone format templates (rhoella/rhoella#184)."""
+    key = _time_zone_locale(locale)
+    if key is None:
+        return None
+    return _load_artifact(f"time-zones/{key}.json").get("formats")
 
 
 DATE_KINDS = ("date", "time", "datetime")
