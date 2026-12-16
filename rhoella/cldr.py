@@ -184,7 +184,7 @@ def plural_rules(locale: str, type: str = "cardinal") -> dict | None:
     table = _load_artifact("plural-rules.json").get(type)
     if not table:
         return None
-    return table.get(_resolve(locale, list(table.keys())))
+    return table.get(_resolve(locale, tuple(table.keys())))
 
 
 def plural_range(start, end, locale: str = "en-US") -> str:
@@ -198,11 +198,22 @@ def plural_range(start, end, locale: str = "en-US") -> str:
     start_category = _count_category(start, locale)
     end_category = _count_category(end, locale)
     table = _load_artifact("plural-ranges.json")["locales"]
-    key = _resolve(locale, list(table.keys()))
+    key = _resolve(locale, tuple(table.keys()))
     record = table.get(key) if key else None
     if record is None:
         return end_category
     return record.get(f"{start_category}+{end_category}", end_category)
+
+
+def week_data(locale: str = "en-US") -> dict | None:
+    """The week vocabulary for a locale (rhoella/rhoella#190): the
+    resolved weekData record — region, first_day, min_days,
+    weekend_start, weekend_end and week_of_preference — from the global
+    week-data.json map through the locale ladder. None for a locale the
+    package lacks."""
+    table = _load_artifact("week-data.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
 
 
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
@@ -233,7 +244,7 @@ def number_symbols(locale: str) -> dict | None:
     needs (the plurimath surface). None for locales the package lacks
     (the fallback law, like plurals)."""
     records = _load_artifact("number-symbols.json")["locales"]
-    key = _resolve(locale, list(records.keys()))
+    key = _resolve(locale, tuple(records.keys()))
     return None if key is None else records[key]
 
 

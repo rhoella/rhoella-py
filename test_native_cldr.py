@@ -24,7 +24,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      relative_time_pattern,
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
-                     plural_range,
+                     plural_range, week_data,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
@@ -46,7 +46,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "unit_sequence", "duration_pattern", "coordinate_unit_name",
                 "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal",
                 "time_zone_name", "time_zone_exemplar_city", "metazone_name",
-                "time_zone_formats", "time_zone_metazone", "plural_range"):
+                "time_zone_formats", "time_zone_metazone", "plural_range",
+                "week_data"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -77,6 +78,9 @@ for locale in ("en", "ru", "pl", "ar", "bo", "xx"):
         assert _native.plural_range(start, end, locale) == plural_range(start, end, locale), \
             (locale, start, end)
     assert _native.plural_range("1", "2", locale) == plural_range(1, 2, locale), locale
+for locale in ("en", "en-GB", "en-IN", "ar", "zh-Hant", "es-419", "eo", "xx"):
+    value = _native.week_data(locale)
+    assert (json.loads(value) if value is not None else None) == week_data(locale), locale
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])
 assert _native.cldr_verify() is True
 
