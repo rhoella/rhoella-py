@@ -226,6 +226,26 @@ def currency_fraction(code: str) -> dict:
     return artifact["fractions"].get(code) or artifact["default"]
 
 
+def calendar_preference(locale: str = "en-US") -> list | None:
+    """The calendar preference list for a locale (rhoella/rhoella#196):
+    the territory's ordered list of commonly used CLDR calendars (region
+    resolution: explicit region subtag -> likelySubtags region -> 001),
+    through the locale ladder. None for a locale the package lacks."""
+    table = _load_artifact("calendar-preferences.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def time_data(locale: str = "en-US") -> dict | None:
+    """The hour-cycle preference record for a locale (rhoella/rhoella#196):
+    {"preferred": "h", "allowed": ["h", "hb", "H", "hB"]} — the hour cycle
+    the 'j' skeleton symbol selects and the allowed tokens in preference
+    order. None for a locale the package lacks."""
+    table = _load_artifact("time-data.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
     """The symbol tables for a calendar in a locale (rhoella/rhoella#169):
     months, days, dayPeriods, quarters, eras — gregorian by default, plus

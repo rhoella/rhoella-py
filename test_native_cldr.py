@@ -25,6 +25,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
                      plural_range, week_data, currency_fraction,
+                     calendar_preference, time_data,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
@@ -47,7 +48,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal",
                 "time_zone_name", "time_zone_exemplar_city", "metazone_name",
                 "time_zone_formats", "time_zone_metazone", "plural_range",
-                "week_data", "currency_fraction"):
+                "week_data", "currency_fraction", "calendar_preference",
+                "time_data"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -83,6 +85,14 @@ for locale in ("en", "en-GB", "en-IN", "ar", "zh-Hant", "es-419", "eo", "xx"):
     assert (json.loads(value) if value is not None else None) == week_data(locale), locale
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
+for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",
+               "es", "es-419", "en-001", "en-150", "xx"):
+    value = _native.calendar_preference(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        calendar_preference(locale), locale
+    value = _native.time_data(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        time_data(locale), locale
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])
 assert _native.cldr_verify() is True
 
