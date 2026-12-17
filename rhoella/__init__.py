@@ -1811,6 +1811,23 @@ def unit_preference(category: str, locale: str = "en-US",
     return Cldr.unit_preference(category, locale, usage)
 
 
+def parent_locale(locale: str = "en-US") -> str:
+    """The CLDR parent of a locale (rhoella/rhoella#206): the explicit
+    parentLocale override, else the nonlikelyScript rule, else the default
+    truncation. Always a string (the chain reaches und)."""
+    if _native_active():
+        return _native_call(_NATIVE.parent_locale, locale)
+    return Cldr.parent_locale(locale)
+
+
+def collation_parent(locale: str = "en-US") -> str | None:
+    """The collation-component parent override of a locale
+    (rhoella/rhoella#206), or None."""
+    if _native_active():
+        return _native_call(_NATIVE.collation_parent, locale)
+    return Cldr.collation_parent(locale)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern

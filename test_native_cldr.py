@@ -28,6 +28,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
+                     parent_locale, collation_parent,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
@@ -52,7 +53,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "time_zone_formats", "time_zone_metazone", "plural_range",
                 "week_data", "currency_fraction", "calendar_preference",
                 "time_data", "day_period_rules", "day_period",
-                "unit_preferences", "unit_preference"):
+                "unit_preferences", "unit_preference",
+                "parent_locale", "collation_parent"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -121,6 +123,12 @@ for locale, category, usage in (
     value = _native.unit_preference(category, locale, usage)
     assert (json.loads(value) if value is not None else None) == \
         unit_preference(category, locale, usage), (locale, category, usage)
+for locale in ("en", "en-GB", "en-001", "en-AU", "es-419", "es-AR", "pt-AO",
+               "zh-Hant", "zh-Hant-TW", "zh-Hant-MO", "hi-Latn", "sr-Latn",
+               "nb", "und", "xx", "ru-Latn", "en-Latn", "en-Latn-US", "en_US"):
+    assert _native.parent_locale(locale) == parent_locale(locale), locale
+for locale in ("yue", "yue-CN", "yue-Hans", "yue-Hant", "yue-Hant-CN", "zh", "en"):
+    assert _native.collation_parent(locale) == collation_parent(locale), locale
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])
 assert _native.cldr_verify() is True
 
