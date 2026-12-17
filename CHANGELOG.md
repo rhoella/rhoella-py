@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.38](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.38) — 2026-12-17
+
+The measurement vocabulary (rhoella/rhoella#212): `measurement_data(locale="en-US")` reads the territory-resolved measurementData record — `region`, `measurement_system` (`metric`/`US`/`UK`), `temperature_system` (the temperature-category override where CLDR gives one) and `paper_size` (`A4`/`US-Letter`) — through the locale ladder; None for a locale the package lacks. Fixture to rhoella-cldr v0.2.26; the PyO3 bridge through the Rust core 0.3.39; the 105-case oracle (`test_measurement_data.py`) pins the surfaces and runs in CI.
+
 ## [v0.3.37](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.37) — 2026-12-17
 
 The likely subtags (rhoella/rhoella#209): `maximize_locale(locale="en-US")` returns TR35's Add Likely Subtags — the most likely full lang-Script-Region form (`zh-TW` → `zh-Hant-TW`, `und-Arab-AF` → `fa-Arab-AF`, `en-ZZ` → `en-Latn-US`; None when no lookup entry matches) — and `minimize_locale(locale="en-US", favor="region")` the reverse (Remove Likely Subtags; `"script"` flips the trial order; an unknown favor is loud). Fixture to rhoella-cldr v0.2.25; the PyO3 bridge through the Rust core 0.3.38; the 1,156-case oracle (`test_likely_subtags.py`) pins the surfaces and runs in CI.

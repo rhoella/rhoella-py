@@ -1739,6 +1739,16 @@ def week_data(locale: str = "en-US") -> dict | None:
     return Cldr.week_data(locale)
 
 
+def measurement_data(locale: str = "en-US") -> dict | None:
+    """The measurement vocabulary for a locale (rhoella/rhoella#212): the
+    territory-resolved measurementData record — region, measurement_system,
+    temperature_system, paper_size. None for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.measurement_data, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.measurement_data(locale)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
