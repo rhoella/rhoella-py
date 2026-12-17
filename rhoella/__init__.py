@@ -1769,6 +1769,26 @@ def time_data(locale: str = "en-US") -> dict | None:
     return Cldr.time_data(locale)
 
 
+def day_period_rules(locale: str = "en-US") -> dict | None:
+    """The day-period rule tables for a locale (rhoella/rhoella#199): the
+    {"format": ..., "selection": ...} record. None for a locale the
+    package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.day_period_rules, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.day_period_rules(locale)
+
+
+def day_period(time: str, locale: str = "en-US", type: str = "format") -> str:
+    """The day period for a time of day (rhoella/rhoella#199): a "HH:MM"
+    24-hour time mapped through the locale's rule table — the fixed at
+    points first, then the covering interval; a locale without a rule
+    table takes the TR35 am/pm fallback."""
+    if _native_active():
+        return _native_call(_NATIVE.day_period, str(time), locale, str(type))
+    return Cldr.day_period(time, locale, type)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern

@@ -114,6 +114,18 @@ fn time_data(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn day_period_rules(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::day_period_rules(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn day_period(time: &str, locale: &str, rule_type: &str) -> PyResult<String> {
+    rhoella::cldr_data::day_period(time, locale, rule_type).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn calendar_symbols(locale: &str, calendar: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::calendar_symbols_in(locale, calendar)
         .map(json_option)
@@ -361,6 +373,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;
+    m.add_function(wrap_pyfunction!(day_period_rules, m)?)?;
+    m.add_function(wrap_pyfunction!(day_period, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_symbols, m)?)?;
     m.add_function(wrap_pyfunction!(list_patterns, m)?)?;
     m.add_function(wrap_pyfunction!(list, m)?)?;
