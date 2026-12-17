@@ -1758,6 +1758,43 @@ def canonical_locale(locale: str = "en-US") -> str:
     return Cldr.canonical_locale(locale)
 
 
+def numbering_system(code: str) -> dict | None:
+    """The numbering-system registry record for a code (rhoella/rhoella#218):
+    {"type": "numeric", "digits": ...} or {"type": "algorithmic", "rules": ...}.
+    None for an unknown code."""
+    if _native_active():
+        value = _native_call(_NATIVE.numbering_system, code)
+        return _json.loads(value) if value is not None else None
+    return Cldr.numbering_system(code)
+
+
+def numbering_systems() -> dict:
+    """The whole numbering-system registry (rhoella/rhoella#218): the 97
+    CLDR systems keyed by code (78 numeric, 19 algorithmic)."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.numbering_systems))
+    return Cldr.numbering_systems()
+
+
+def default_numbering_system(locale: str = "en-US") -> str | None:
+    """The locale's default numbering system (rhoella/rhoella#218): the
+    defaultNumberingSystem id through the locale ladder. None for a locale
+    the package lacks."""
+    if _native_active():
+        return _native_call(_NATIVE.default_numbering_system, locale)
+    return Cldr.default_numbering_system(locale)
+
+
+def other_numbering_systems(locale: str = "en-US") -> dict | None:
+    """The locale's alternative numbering systems (rhoella/rhoella#218):
+    the native/traditional/finance map through the locale ladder. None for
+    a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.other_numbering_systems, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.other_numbering_systems(locale)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
