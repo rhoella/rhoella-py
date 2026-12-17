@@ -1828,6 +1828,23 @@ def collation_parent(locale: str = "en-US") -> str | None:
     return Cldr.collation_parent(locale)
 
 
+def maximize_locale(locale: str = "en-US") -> str | None:
+    """The CLDR likely subtags for a locale (rhoella/rhoella#209): TR35's
+    Add Likely Subtags — the most likely full lang-Script-Region form, or
+    None when no lookup entry matches."""
+    if _native_active():
+        return _native_call(_NATIVE.maximize_locale, locale)
+    return Cldr.maximize_locale(locale)
+
+
+def minimize_locale(locale: str = "en-US", favor: str = "region") -> str | None:
+    """The CLDR likely subtags minimized (rhoella/rhoella#209): TR35's
+    Remove Likely Subtags; favor "region" (default) or "script"."""
+    if _native_active():
+        return _native_call(_NATIVE.minimize_locale, locale, str(favor))
+    return Cldr.minimize_locale(locale, favor)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern

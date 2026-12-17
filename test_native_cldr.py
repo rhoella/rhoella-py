@@ -29,6 +29,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
                      parent_locale, collation_parent,
+                     maximize_locale, minimize_locale,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
@@ -54,7 +55,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "week_data", "currency_fraction", "calendar_preference",
                 "time_data", "day_period_rules", "day_period",
                 "unit_preferences", "unit_preference",
-                "parent_locale", "collation_parent"):
+                "parent_locale", "collation_parent",
+                "maximize_locale", "minimize_locale"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -129,6 +131,15 @@ for locale in ("en", "en-GB", "en-001", "en-AU", "es-419", "es-AR", "pt-AO",
     assert _native.parent_locale(locale) == parent_locale(locale), locale
 for locale in ("yue", "yue-CN", "yue-Hans", "yue-Hant", "yue-Hant-CN", "zh", "en"):
     assert _native.collation_parent(locale) == collation_parent(locale), locale
+for locale in ("en", "en-US", "zh", "zh-TW", "zh-Hant", "zh-Hant-TW", "sr-ME",
+               "de-Latn-DE", "und", "und-TW", "und-Arab-AF", "en-ZZ",
+               "en-Latn-ZZ", "EN-us", "en_US", "abq-TR", "xx", "xx-YY"):
+    assert _native.maximize_locale(locale) == maximize_locale(locale), locale
+for locale in ("zh-Hant", "zh-TW", "zh-Hant-TW", "sr-ME", "de-Latn-DE",
+               "en-Latn-US", "und", "xx"):
+    for favor in ("region", "script"):
+        assert _native.minimize_locale(locale, favor) == \
+            minimize_locale(locale, favor), (locale, favor)
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])
 assert _native.cldr_verify() is True
 

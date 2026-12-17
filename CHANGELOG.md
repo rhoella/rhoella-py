@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.37](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.37) — 2026-12-17
+
+The likely subtags (rhoella/rhoella#209): `maximize_locale(locale="en-US")` returns TR35's Add Likely Subtags — the most likely full lang-Script-Region form (`zh-TW` → `zh-Hant-TW`, `und-Arab-AF` → `fa-Arab-AF`, `en-ZZ` → `en-Latn-US`; None when no lookup entry matches) — and `minimize_locale(locale="en-US", favor="region")` the reverse (Remove Likely Subtags; `"script"` flips the trial order; an unknown favor is loud). Fixture to rhoella-cldr v0.2.25; the PyO3 bridge through the Rust core 0.3.38; the 1,156-case oracle (`test_likely_subtags.py`) pins the surfaces and runs in CI.
+
 ## [v0.3.36](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.36) — 2026-12-17
 
 The parent locales (rhoella/rhoella#206): `parent_locale(locale="en-US")` returns the CLDR parent of a locale per the TR35 inheritance — the explicit parentLocale override when one is registered (`en-AU` → `en-001`, `zh-Hant-MO` → `zh-Hant-HK`, `hi-Latn` → `en-IN`), else the nonlikelyScript rule (`ru-Latn` → `und`), else the default truncation (`en-Latn-US` → `en-Latn`, `en` → `und`); always a string. `collation_parent(locale)` reads the collation-component overrides (`yue` → `zh-Hant`) or None. Fixture to rhoella-cldr v0.2.24; the PyO3 bridge through the Rust core 0.3.37; the 359-case oracle (`test_parent_locales.py`) pins the surfaces and runs in CI.
