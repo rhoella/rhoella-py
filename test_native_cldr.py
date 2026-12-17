@@ -27,6 +27,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      plural_range, week_data, currency_fraction,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
+                     unit_preferences, unit_preference,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
@@ -50,7 +51,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "time_zone_name", "time_zone_exemplar_city", "metazone_name",
                 "time_zone_formats", "time_zone_metazone", "plural_range",
                 "week_data", "currency_fraction", "calendar_preference",
-                "time_data", "day_period_rules", "day_period"):
+                "time_data", "day_period_rules", "day_period",
+                "unit_preferences", "unit_preference"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -104,6 +106,21 @@ for locale in ("en", "de", "ja", "bg", "es", "be", "xx"):
             day_period(time, locale, "format"), (locale, time)
 assert _native.day_period("12:00", "en", "selection") == \
     day_period("12:00", "en", "selection")
+for locale in ("en", "en-GB", "fr-CA", "ja", "zh-Hant", "es-419", "en-001",
+               "ar", "fr-FR", "en-GB-x", "xx"):
+    value = _native.unit_preferences(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        unit_preferences(locale), locale
+for locale, category, usage in (
+        ("en", "length", "default"),
+        ("en", "length", "road"),
+        ("en", "length", "person-height-imperial"),
+        ("en", "area", "land-agriculture-grain"),
+        ("ja", "temperature", "default"),
+        ("xx", "length", "default")):
+    value = _native.unit_preference(category, locale, usage)
+    assert (json.loads(value) if value is not None else None) == \
+        unit_preference(category, locale, usage), (locale, category, usage)
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])
 assert _native.cldr_verify() is True
 

@@ -126,6 +126,20 @@ fn day_period(time: &str, locale: &str, rule_type: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn unit_preferences(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::unit_preferences(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn unit_preference(category: &str, locale: &str, usage: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::unit_preference(category, locale, usage)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn calendar_symbols(locale: &str, calendar: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::calendar_symbols_in(locale, calendar)
         .map(json_option)
@@ -375,6 +389,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(time_data, m)?)?;
     m.add_function(wrap_pyfunction!(day_period_rules, m)?)?;
     m.add_function(wrap_pyfunction!(day_period, m)?)?;
+    m.add_function(wrap_pyfunction!(unit_preferences, m)?)?;
+    m.add_function(wrap_pyfunction!(unit_preference, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_symbols, m)?)?;
     m.add_function(wrap_pyfunction!(list_patterns, m)?)?;
     m.add_function(wrap_pyfunction!(list, m)?)?;
