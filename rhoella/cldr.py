@@ -377,6 +377,85 @@ def collation_parent(locale: str = "en-US") -> str | None:
     return artifact["collations"].get(str(locale).replace("_", "-"))
 
 
+def maximize_locale(locale: str = "en-US") -> str | None:
+    """The CLDR likely subtags for a locale (rhoella/rhoella#209): TR35's
+    Add Likely Subtags — the most likely full lang-Script-Region form
+    (zh-TW -> zh-Hant-TW, und-Arab-AF -> fa-Arab-AF, en-ZZ ->
+    en-Latn-US). None when no lookup entry matches."""
+    table = _load_artifact("likely-subtags.json")["likely_subtags"]
+    return _maximize_locale_in(table, str(locale))
+
+
+def minimize_locale(locale: str = "en-US", favor: str = "region") -> str | None:
+    """The CLDR likely subtags minimized (rhoella/rhoella#209): TR35's
+    Remove Likely Subtags — the shortest trial (language, then
+    language-region, then language-script; favor "script" flips the last
+    two) that maximizes back to the locale's maximum. An unknown favor
+    is loud; None when the locale has no likely entry."""
+    name = str(favor)
+    if name not in ("region", "script"):
+        raise CldrError(f"unknown minimize favor {_inspect(name)} (region, script)")
+    table = _load_artifact("likely-subtags.json")["likely_subtags"]
+    maximum = _maximize_locale_in(table, str(locale))
+    if maximum is None:
+        return None
+    language, script, region = maximum.split("-")
+    if name == "script":
+        trials = (language, f"{language}-{script}", f"{language}-{region}")
+    else:
+        trials = (language, f"{language}-{region}", f"{language}-{script}")
+    for trial in trials:
+        if _maximize_locale_in(table, trial) == maximum:
+            return trial
+    return maximum
+
+
+def _parse_locale_id(locale: str):
+    parts = locale.replace("_", "-").split("-")
+    language = parts[0].lower() if parts else ""
+    script = None
+    region = None
+    for part in parts[1:]:
+        if (script is None and len(part) == 4 and part.isascii()
+                and part.isalpha()):
+            script = part[0].upper() + part[1:].lower()
+        elif (region is None and
+              ((len(part) == 2 and part.isascii() and part.isalpha()) or
+               (len(part) == 3 and part.isascii() and part.isdigit()))):
+            region = part.upper()
+    if script == "Zzzz":
+        script = None
+    if region == "ZZ":
+        region = None
+    return language, script, region
+
+
+def _maximize_locale_in(table: dict, locale: str) -> str | None:
+    language, script, region = _parse_locale_id(locale)
+    if not language:
+        return None
+    if language != "und" and script and region:
+        return f"{language}-{script}-{region}"
+    keys = []
+    if script and region:
+        keys.append(f"{language}-{script}-{region}")
+    if script:
+        keys.append(f"{language}-{script}")
+    if region:
+        keys.append(f"{language}-{region}")
+    keys.append(language)
+    match = None
+    for key in keys:
+        if key in table:
+            match = table[key]
+            break
+    if match is None:
+        return None
+    m_language, m_script, m_region = match.split("-")
+    out_language = m_language if language == "und" else language
+    return f"{out_language}-{script or m_script}-{region or m_region}"
+
+
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
     """The symbol tables for a calendar in a locale (rhoella/rhoella#169):
     months, days, dayPeriods, quarters, eras — gregorian by default, plus

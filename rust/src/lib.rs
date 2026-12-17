@@ -150,6 +150,16 @@ fn collation_parent(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn maximize_locale(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::maximize_locale(locale).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn minimize_locale(locale: &str, favor: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::minimize_locale(locale, favor).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn calendar_symbols(locale: &str, calendar: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::calendar_symbols_in(locale, calendar)
         .map(json_option)
@@ -403,6 +413,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(unit_preference, m)?)?;
     m.add_function(wrap_pyfunction!(parent_locale, m)?)?;
     m.add_function(wrap_pyfunction!(collation_parent, m)?)?;
+    m.add_function(wrap_pyfunction!(maximize_locale, m)?)?;
+    m.add_function(wrap_pyfunction!(minimize_locale, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_symbols, m)?)?;
     m.add_function(wrap_pyfunction!(list_patterns, m)?)?;
     m.add_function(wrap_pyfunction!(list, m)?)?;
