@@ -1795,6 +1795,35 @@ def other_numbering_systems(locale: str = "en-US") -> dict | None:
     return Cldr.other_numbering_systems(locale)
 
 
+def territory_containment(code: str) -> dict | None:
+    """The territory containment record for a code (rhoella/rhoella#221):
+    the container record — contains, the grouping / deprecated status
+    child lists and is_grouping on the six grouping containers. None for
+    a code that is not a container."""
+    if _native_active():
+        value = _native_call(_NATIVE.territory_containment, code)
+        return _json.loads(value) if value is not None else None
+    return Cldr.territory_containment(code)
+
+
+def territory_contains(code: str) -> list | None:
+    """The codes a territory container contains (rhoella/rhoella#221):
+    the record's contains list. None for a code that is not a container."""
+    if _native_active():
+        value = _native_call(_NATIVE.territory_contains, code)
+        return _json.loads(value) if value is not None else None
+    return Cldr.territory_contains(code)
+
+
+def territory_containers(code: str) -> list:
+    """The containers a territory code is contained in (rhoella/rhoella#221):
+    the inverse of the containment map, sorted; empty for a code no
+    container carries."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.territory_containers, code))
+    return Cldr.territory_containers(code)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

@@ -131,6 +131,30 @@ fn other_numbering_systems(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn territory_containment(code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::territory_containment(code)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn territory_contains(code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::territory_contains(code)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn territory_containers(code: &str) -> PyResult<String> {
+    rhoella::cldr_data::territory_containers(code)
+        .map(|items| {
+            serde_json::Value::Array(items.into_iter().map(serde_json::Value::String).collect())
+                .to_string()
+        })
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -448,6 +472,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(numbering_systems, m)?)?;
     m.add_function(wrap_pyfunction!(default_numbering_system, m)?)?;
     m.add_function(wrap_pyfunction!(other_numbering_systems, m)?)?;
+    m.add_function(wrap_pyfunction!(territory_containment, m)?)?;
+    m.add_function(wrap_pyfunction!(territory_contains, m)?)?;
+    m.add_function(wrap_pyfunction!(territory_containers, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;

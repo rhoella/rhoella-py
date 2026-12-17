@@ -28,6 +28,8 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      canonical_locale,
                      numbering_system, numbering_systems,
                      default_numbering_system, other_numbering_systems,
+                     territory_containment, territory_contains,
+                     territory_containers,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -62,7 +64,9 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "parent_locale", "collation_parent",
                 "maximize_locale", "minimize_locale", "canonical_locale",
                 "numbering_system", "numbering_systems",
-                "default_numbering_system", "other_numbering_systems"):
+                "default_numbering_system", "other_numbering_systems",
+                "territory_containment", "territory_contains",
+                "territory_containers"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -116,6 +120,15 @@ for locale in ("en", "zh", "ja", "bn", "fa", "mr", "my", "en-US",
     value = _native.other_numbering_systems(locale)
     assert (json.loads(value) if value is not None else None) == \
         other_numbering_systems(locale), locale
+for code in ("001", "003", "005", "019", "021", "EU", "UN", "155", "QO", "US", "ZZ"):
+    value = _native.territory_containment(code)
+    assert (json.loads(value) if value is not None else None) == \
+        territory_containment(code), code
+    value = _native.territory_contains(code)
+    assert (json.loads(value) if value is not None else None) == \
+        territory_contains(code), code
+    assert json.loads(_native.territory_containers(code)) == \
+        territory_containers(code), code
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",
