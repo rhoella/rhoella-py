@@ -360,6 +360,41 @@ def _canonical_id(fields: dict) -> str:
     return "-".join(parts)
 
 
+def numbering_system(code: str) -> dict | None:
+    """The numbering-system registry record for a code (rhoella/rhoella#218):
+    {"type": "numeric", "digits": ...} for the numeric systems or
+    {"type": "algorithmic", "rules": ...} for the algorithmic ones — from
+    the global numbering-systems.json registry. None for an unknown code."""
+    return _load_artifact("numbering-systems.json")["systems"].get(str(code))
+
+
+def numbering_systems() -> dict:
+    """The whole numbering-system registry (rhoella/rhoella#218): the 97
+    CLDR systems keyed by code (78 numeric, 19 algorithmic)."""
+    return _load_artifact("numbering-systems.json")["systems"]
+
+
+def default_numbering_system(locale: str = "en-US") -> str | None:
+    """The locale's default numbering system (rhoella/rhoella#218): the
+    defaultNumberingSystem id (bn -> beng, my -> mymr, ar -> latn) through
+    the locale ladder. None for a locale the package lacks."""
+    table = _load_artifact("numbering-systems.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    record = table.get(key) if key else None
+    return record["default_numbering_system"] if record else None
+
+
+def other_numbering_systems(locale: str = "en-US") -> dict | None:
+    """The locale's alternative numbering systems (rhoella/rhoella#218):
+    the otherNumberingSystems map (native / traditional / finance — zh ->
+    {"native": "hanidec", "traditional": "hans", "finance": "hansfin"})
+    through the locale ladder. None for a locale the package lacks."""
+    table = _load_artifact("numbering-systems.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    record = table.get(key) if key else None
+    return record["other_numbering_systems"] if record else None
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

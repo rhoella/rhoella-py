@@ -105,6 +105,32 @@ fn canonical_locale(locale: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
+fn numbering_system(code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::numbering_system(code)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn numbering_systems() -> PyResult<String> {
+    rhoella::cldr_data::numbering_systems()
+        .map(|value| value.to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn default_numbering_system(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::default_numbering_system(locale).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn other_numbering_systems(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::other_numbering_systems(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -418,6 +444,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(week_data, m)?)?;
     m.add_function(wrap_pyfunction!(measurement_data, m)?)?;
     m.add_function(wrap_pyfunction!(canonical_locale, m)?)?;
+    m.add_function(wrap_pyfunction!(numbering_system, m)?)?;
+    m.add_function(wrap_pyfunction!(numbering_systems, m)?)?;
+    m.add_function(wrap_pyfunction!(default_numbering_system, m)?)?;
+    m.add_function(wrap_pyfunction!(other_numbering_systems, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;

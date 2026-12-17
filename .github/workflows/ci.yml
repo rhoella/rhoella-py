@@ -62,6 +62,7 @@ jobs:
       - run: python3 test_likely_subtags.py
       - run: python3 test_measurement_data.py
       - run: python3 test_locale_aliases.py
+      - run: python3 test_numbering_systems.py
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
       # maturin wheel) before its parity gate runs.
