@@ -224,6 +224,18 @@ def week_data(locale: str = "en-US") -> dict | None:
     return table.get(key) if key else None
 
 
+def measurement_data(locale: str = "en-US") -> dict | None:
+    """The measurement vocabulary for a locale (rhoella/rhoella#212): the
+    territory-resolved measurementData record — region, measurement_system
+    (metric/US/UK), temperature_system (the temperature-category override
+    where CLDR gives one) and paper_size (A4/US-Letter) — from the global
+    measurement-data.json map through the locale ladder. None for a locale
+    the package lacks."""
+    table = _load_artifact("measurement-data.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

@@ -24,7 +24,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      relative_time_pattern,
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
-                     plural_range, week_data, currency_fraction,
+                     plural_range, week_data, measurement_data, currency_fraction,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -52,7 +52,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal",
                 "time_zone_name", "time_zone_exemplar_city", "metazone_name",
                 "time_zone_formats", "time_zone_metazone", "plural_range",
-                "week_data", "currency_fraction", "calendar_preference",
+                "week_data", "measurement_data", "currency_fraction",
+                "calendar_preference",
                 "time_data", "day_period_rules", "day_period",
                 "unit_preferences", "unit_preference",
                 "parent_locale", "collation_parent",
@@ -90,6 +91,10 @@ for locale in ("en", "ru", "pl", "ar", "bo", "xx"):
 for locale in ("en", "en-GB", "en-IN", "ar", "zh-Hant", "es-419", "eo", "xx"):
     value = _native.week_data(locale)
     assert (json.loads(value) if value is not None else None) == week_data(locale), locale
+for locale in ("en", "en-GB", "en-001", "en-CA", "my", "fil", "fr", "zh-Hant", "xx"):
+    value = _native.measurement_data(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        measurement_data(locale), locale
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",
