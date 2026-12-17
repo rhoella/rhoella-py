@@ -346,6 +346,37 @@ def _unit_preference_usage(usages: dict, usage: str):
     return usages.get("default")
 
 
+def parent_locale(locale: str = "en-US") -> str:
+    """The CLDR parent of a locale (rhoella/rhoella#206): the explicit
+    parentLocale override when one is registered (en-AU -> en-001,
+    zh-Hant-MO -> zh-Hant-HK, hi-Latn -> en-IN), else the nonlikelyScript
+    rule (a lang-script locale whose script is not the language's likely
+    script has und), else the default truncation (a single-subtag
+    locale's parent is und). Always a string."""
+    artifact = _load_artifact("parent-locales.json")
+    locale_id = str(locale).replace("_", "-")
+    parents = artifact["parent_locales"]
+    if locale_id in parents:
+        return parents[locale_id]
+    root = artifact["nonlikely_script"]
+    parts = locale_id.split("-")
+    if (len(parts) == 2 and len(parts[1]) == 4
+            and parts[1].isascii() and parts[1].isalpha()):
+        likely = artifact["likely_scripts"].get(parts[0])
+        if likely is not None and likely.lower() != parts[1].lower():
+            return root
+    if len(parts) <= 1:
+        return root
+    return "-".join(parts[:-1])
+
+
+def collation_parent(locale: str = "en-US") -> str | None:
+    """The collation-component parent override of a locale
+    (rhoella/rhoella#206), or None."""
+    artifact = _load_artifact("parent-locales.json")
+    return artifact["collations"].get(str(locale).replace("_", "-"))
+
+
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
     """The symbol tables for a calendar in a locale (rhoella/rhoella#169):
     months, days, dayPeriods, quarters, eras — gregorian by default, plus

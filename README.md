@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -33,6 +33,8 @@ NUMBER default registry and the engine API:
     day_period("15:00", "en")           # "afternoon1" (day-period rules)
     unit_preference("length", "en")     # [{"unit": "mile"}, {"unit": "foot"}, {"unit": "inch"}]
     unit_preference("length", "en", "road")  # mile >= 0.5, foot >= 100, ...
+    parent_locale("en-AU")              # "en-001" (the CLDR parent override)
+    collation_parent("yue")             # "zh-Hant" (collation component)
     calendar_symbols("en")              # months / days / dayPeriods
     calendar_symbols("en", "hebrew")    # non-gregorian calendar tables
     time_zone_name("America/New_York")  # Eastern Time (time zone names)
