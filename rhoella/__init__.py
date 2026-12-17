@@ -1749,6 +1749,15 @@ def measurement_data(locale: str = "en-US") -> dict | None:
     return Cldr.measurement_data(locale)
 
 
+def canonical_locale(locale: str = "en-US") -> str:
+    """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
+    the alias-rule canonicalization (iw -> he, sh -> sr-Latn, en-UK ->
+    en-GB, ...)."""
+    if _native_active():
+        return _native_call(_NATIVE.canonical_locale, locale)
+    return Cldr.canonical_locale(locale)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

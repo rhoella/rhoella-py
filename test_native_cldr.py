@@ -25,6 +25,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
                      plural_range, week_data, measurement_data, currency_fraction,
+                     canonical_locale,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -57,7 +58,7 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "time_data", "day_period_rules", "day_period",
                 "unit_preferences", "unit_preference",
                 "parent_locale", "collation_parent",
-                "maximize_locale", "minimize_locale"):
+                "maximize_locale", "minimize_locale", "canonical_locale"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -95,6 +96,10 @@ for locale in ("en", "en-GB", "en-001", "en-CA", "my", "fil", "fr", "zh-Hant", "
     value = _native.measurement_data(locale)
     assert (json.loads(value) if value is not None else None) == \
         measurement_data(locale), locale
+for locale in ("iw", "sh-RS", "en-UK", "ru-SU", "en-SU", "uk-SU",
+               "und-hepburn-heploc", "zh-cmn-Hans", "i-mingo", "EN-us",
+               "en-scouse-fonipa", "Latn-US", "root", "und"):
+    assert _native.canonical_locale(locale) == canonical_locale(locale), locale
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

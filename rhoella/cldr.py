@@ -236,6 +236,130 @@ def measurement_data(locale: str = "en-US") -> dict | None:
     return table.get(key) if key else None
 
 
+def canonical_locale(locale: str = "en-US") -> str:
+    """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
+    the syntax canonicalization, the BCP47 legacy-rule replacement, the
+    ordered Alias Rules loop (iw -> he, sh -> sr-Latn, en-UK -> en-GB, ...)
+    and the Territory Exception (a multi-replacement territory resolves
+    via the language's likely territory, else the first). The plain
+    language-script-region-variants id; extensions are out of scope."""
+    artifact = _load_artifact("locale-aliases.json")
+    raw = str(locale).replace("_", "-")
+    legacy = artifact.get("legacy", {})
+    hit = legacy.get(raw.lower())
+    if hit is not None:
+        return hit
+    fields = _canonical_fields(raw)
+    if fields is None:
+        return raw
+    likely = _load_artifact("likely-subtags.json")["likely_subtags"]
+    for _ in range(20):
+        rule = next(
+            (r for r in artifact["rules"] if _alias_rule_matches(r, fields)),
+            None)
+        if rule is None:
+            break
+        _alias_apply_rule(rule, fields, likely)
+    return _canonical_id(fields)
+
+
+def _alias_script_subtag(part: str) -> bool:
+    return len(part) == 4 and part.isascii() and part.isalpha()
+
+
+def _alias_region_subtag(part: str) -> bool:
+    return ((len(part) == 2 and part.isascii() and part.isalpha()) or
+            (len(part) == 3 and part.isascii() and part.isdigit()))
+
+
+def _canonical_fields(locale_id: str):
+    if not locale_id:
+        return None
+    parts = locale_id.split("-")
+    fields = {"l": [], "s": [], "r": [], "v": []}
+    index = 0
+    if parts[0].lower() == "root":
+        fields["l"].append(parts[0])
+        index = 1
+    elif _alias_script_subtag(parts[0]):
+        index = 0
+    else:
+        fields["l"].append(parts[0].lower())
+        index = 1
+    for part in parts[index:]:
+        if not fields["s"] and _alias_script_subtag(part):
+            fields["s"].append(part[0].upper() + part[1:].lower())
+        elif not fields["r"] and _alias_region_subtag(part):
+            fields["r"].append(part.upper())
+        else:
+            fields["v"].append(part.lower())
+    fields["v"] = sorted(set(fields["v"]))
+    if fields["l"] == ["und"]:
+        fields["l"] = []
+    return fields
+
+
+def _alias_rule_matches(rule: dict, fields: dict) -> bool:
+    return all(set(rule["type"][field]) <= set(fields[field])
+               for field in ("l", "s", "r", "v"))
+
+
+def _alias_apply_rule(rule: dict, fields: dict, likely: dict) -> None:
+    type_ = rule["type"]
+    repl = rule["repl"]
+    for field in ("l", "s", "v"):
+        type_values = type_[field]
+        repl_values = repl[field]
+        if type_values:
+            nxt = [value for value in fields[field] if value not in type_values]
+            for item in repl_values:
+                if item not in nxt:
+                    nxt.append(item)
+            fields[field] = nxt
+        elif not fields[field] and repl_values:
+            fields[field] = repl_values[:]
+    type_regions = type_["r"]
+    repl_regions = repl["r"]
+    if type_regions:
+        candidates = [value for value in fields["r"]
+                      if value not in type_regions]
+        for item in repl_regions:
+            if item not in candidates:
+                candidates.append(item)
+    elif not fields["r"] and repl_regions:
+        candidates = repl_regions[:]
+    else:
+        candidates = fields["r"][:]
+    if len(candidates) > 1:
+        candidates = [_alias_territory_exception(candidates, fields, likely)]
+    fields["r"] = candidates
+
+
+def _alias_territory_exception(candidates: list, fields: dict,
+                               likely: dict) -> str:
+    language = fields["l"][0] if fields["l"] else None
+    if language is None:
+        return candidates[0]
+    script = fields["s"][0] if fields["s"] else None
+    key = f"{language}-{script}" if script else language
+    resolved = likely.get(key) or likely.get(language)
+    if resolved:
+        parts = resolved.split("-")
+        if len(parts) > 2 and parts[2] in candidates:
+            return parts[2]
+    return candidates[0]
+
+
+def _canonical_id(fields: dict) -> str:
+    parts = [fields["l"][0] if fields["l"] else "und"]
+    if fields["s"]:
+        parts.append(fields["s"][0])
+    if fields["r"]:
+        parts.append(fields["r"][0])
+    parts.extend(sorted(fields["v"]))
+    return "-".join(parts)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
