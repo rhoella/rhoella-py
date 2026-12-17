@@ -40,6 +40,13 @@ CALENDARS = [
 TIME_ZONE_WIDTHS = ("long", "short")
 TIME_ZONE_KINDS = ("generic", "standard", "daylight")
 
+# The unit preference categories the package bakes (rhoella/rhoella#202).
+UNIT_PREFERENCE_CATEGORIES = (
+    "area", "concentration", "consumption", "duration", "energy", "force",
+    "length", "mass", "mass-density", "power", "pressure", "speed",
+    "temperature", "volume", "year-duration",
+)
+
 NO_DATA_MESSAGE = (
     "no CLDR data available — install the rhoella-cldr package "
     "(pip install rhoella-cldr) or point the loader at a package "
@@ -297,6 +304,46 @@ def _day_period_minutes(time: str, allow_24: bool = False) -> int:
         if minute <= 59 and (hour <= 23 or (allow_24 and hour == 24 and minute == 0)):
             return hour * 60 + minute
     raise CldrError(f"invalid time {_inspect(time)} (HH:MM, 00:00-23:59)")
+
+
+def unit_preferences(locale: str = "en-US") -> dict | None:
+    """The territory unit preference record for a locale
+    (rhoella/rhoella#202): category -> usage -> ranked unit list, from the
+    global unit-preferences.json map through the locale ladder. None for
+    a locale the package lacks."""
+    table = _load_artifact("unit-preferences.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def unit_preference(category: str, locale: str = "en-US",
+                    usage: str = "default") -> list | None:
+    """The ranked unit list for a category and usage (rhoella/rhoella#202):
+    a usage name the record lacks truncates at its last dash toward
+    "default" (TR35). An unknown category is loud; an unknown locale is
+    None."""
+    name = str(category)
+    if name not in UNIT_PREFERENCE_CATEGORIES:
+        raise CldrError(
+            f"unknown unit category {_inspect(name)} "
+            f"({', '.join(UNIT_PREFERENCE_CATEGORIES)})")
+    record = unit_preferences(locale)
+    if record is None:
+        return None
+    usages = record.get(name)
+    if usages is None:
+        return None
+    return _unit_preference_usage(usages, str(usage))
+
+
+def _unit_preference_usage(usages: dict, usage: str):
+    name = usage
+    while name != "default":
+        if name in usages:
+            return usages[name]
+        dash = name.rfind("-")
+        name = name[:dash] if dash >= 0 else "default"
+    return usages.get("default")
 
 
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:

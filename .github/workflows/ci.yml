@@ -57,6 +57,7 @@ jobs:
       - run: python3 test_currency_fractions.py
       - run: python3 test_calendar_supplemental.py
       - run: python3 test_day_periods.py
+      - run: python3 test_unit_preferences.py
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
       # maturin wheel) before its parity gate runs.

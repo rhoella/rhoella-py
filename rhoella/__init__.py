@@ -1789,6 +1789,28 @@ def day_period(time: str, locale: str = "en-US", type: str = "format") -> str:
     return Cldr.day_period(time, locale, type)
 
 
+def unit_preferences(locale: str = "en-US") -> dict | None:
+    """The territory unit preference record for a locale
+    (rhoella/rhoella#202): category -> usage -> ranked unit list. None for
+    a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.unit_preferences, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.unit_preferences(locale)
+
+
+def unit_preference(category: str, locale: str = "en-US",
+                    usage: str = "default") -> list | None:
+    """The ranked unit list for a category and usage (rhoella/rhoella#202);
+    a usage name the record lacks truncates at its last dash toward
+    "default" (TR35). An unknown category is loud."""
+    if _native_active():
+        value = _native_call(
+            _NATIVE.unit_preference, str(category), locale, str(usage))
+        return _json.loads(value) if value is not None else None
+    return Cldr.unit_preference(category, locale, usage)
+
+
 def list(items, locale: str = "en-US", conj: str = "and",
          style: str = "standard") -> str:
     """Join already-localized items with the locale's baked listPattern

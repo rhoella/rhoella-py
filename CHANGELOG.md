@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.35](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.35) — 2026-12-17
+
+The unit preferences (rhoella/rhoella#202): `unit_preferences(locale="en-US")` reads the territory-resolved record — category → usage → ranked unit list (`{"unit", "geq"}`) — for 15 categories and 41 category-usage pairs, and `unit_preference(category, locale="en-US", usage="default")` returns one ranked list. A usage name the record lacks truncates at the last dash toward `"default"` (TR35: `land-agriculture-grain` → `land`); an unknown category is loud; an unknown locale is None. Fixture to rhoella-cldr v0.2.23; the PyO3 bridge through the Rust core 0.3.36; the 3,972-case oracle (`test_unit_preferences.py`) pins the surfaces and runs in CI.
+
 ## [v0.3.34](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.34) — 2026-12-17
 
 The day-period rules (rhoella/rhoella#199): `day_period_rules(locale="en-US")` reads the `{format, selection}` rule table record, and `day_period(time, locale="en-US", type="format")` maps a `"HH:MM"` 24-hour time to its day period — the fixed `at` points first (noon, midnight), then the covering `from`/`before` interval (midnight-spanning allowed); a locale without a rule table (or an unknown locale) takes the TR35 fallback: `am` before 12:00, `pm` from 12:00. Fixture to rhoella-cldr v0.2.22; the PyO3 bridge through the Rust core 0.3.35; the 1,523-case oracle (`test_day_periods.py`) pins the surfaces and runs in CI.
