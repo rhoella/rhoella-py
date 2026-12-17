@@ -26,6 +26,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      load_cldr_data, number_format, ordinal, plural_category,
                      plural_range, week_data, currency_fraction,
                      calendar_preference, time_data,
+                     day_period, day_period_rules,
                      rbnf_rulesets, spellout, unit_compound_pattern,
                      unit_name, unit_pattern, unit_sequence, duration_pattern,
                      coordinate_unit_name, coordinate_unit_pattern,
@@ -49,7 +50,7 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "time_zone_name", "time_zone_exemplar_city", "metazone_name",
                 "time_zone_formats", "time_zone_metazone", "plural_range",
                 "week_data", "currency_fraction", "calendar_preference",
-                "time_data"):
+                "time_data", "day_period_rules", "day_period"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -93,6 +94,16 @@ for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",
     value = _native.time_data(locale)
     assert (json.loads(value) if value is not None else None) == \
         time_data(locale), locale
+for locale in ("en", "en-GB", "ja", "de", "zh", "bg", "be", "hi-Latn", "xx"):
+    value = _native.day_period_rules(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        day_period_rules(locale), locale
+for locale in ("en", "de", "ja", "bg", "es", "be", "xx"):
+    for time in ("00:00", "03:59", "12:00", "12:01", "23:59"):
+        assert _native.day_period(time, locale, "format") == \
+            day_period(time, locale, "format"), (locale, time)
+assert _native.day_period("12:00", "en", "selection") == \
+    day_period("12:00", "en", "selection")
 assert _native.list(json.dumps(["a", "b", "c"]), "en", "and", "standard") == list(["a", "b", "c"])
 assert _native.cldr_verify() is True
 

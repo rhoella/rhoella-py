@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from typing import Any, Callable
 
 from . import Error
@@ -244,6 +245,58 @@ def time_data(locale: str = "en-US") -> dict | None:
     table = _load_artifact("time-data.json")["locales"]
     key = _resolve(locale, tuple(table.keys()))
     return table.get(key) if key else None
+
+
+def day_period_rules(locale: str = "en-US") -> dict | None:
+    """The day-period rule tables for a locale (rhoella/rhoella#199): the
+    {"format": {...}, "selection": {...}} record from the global
+    day-period-rules.json map through the locale ladder. None for a
+    locale the package lacks."""
+    table = _load_artifact("day-period-rules.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def day_period(time: str, locale: str = "en-US", type: str = "format") -> str:
+    """The day period for a time of day (rhoella/rhoella#199): a "HH:MM"
+    24-hour time (00:00-23:59) mapped through the locale's rule table —
+    the fixed at points first (noon, midnight), then the covering
+    from/before interval (midnight-spanning allowed); a locale with no
+    rule table (or an unknown locale) takes the TR35 fallback: am before
+    12:00, pm from 12:00. `type` selects the format (default) or
+    selection table."""
+    kind = str(type)
+    if kind not in ("format", "selection"):
+        raise CldrError(
+            f"unknown day period rule type {_inspect(kind)} (format, selection)")
+    minutes = _day_period_minutes(str(time))
+    rules = day_period_rules(locale)
+    table = rules.get(kind) if rules else None
+    if not table:
+        return "am" if minutes < 720 else "pm"
+    for name, rule in table.items():
+        if "at" in rule and _day_period_minutes(rule["at"]) == minutes:
+            return name
+    for name, rule in table.items():
+        if "from" not in rule:
+            continue
+        start = _day_period_minutes(rule["from"])
+        before = _day_period_minutes(rule["before"], allow_24=True)
+        hit = (start <= minutes < before if before > start else
+               minutes >= start or minutes < before)
+        if hit:
+            return name
+    return "am" if minutes < 720 else "pm"
+
+
+def _day_period_minutes(time: str, allow_24: bool = False) -> int:
+    match = re.fullmatch(r"([0-9]{2}):([0-9]{2})", time)
+    if match:
+        hour = int(match.group(1))
+        minute = int(match.group(2))
+        if minute <= 59 and (hour <= 23 or (allow_24 and hour == 24 and minute == 0)):
+            return hour * 60 + minute
+    raise CldrError(f"invalid time {_inspect(time)} (HH:MM, 00:00-23:59)")
 
 
 def calendar_symbols(locale: str, calendar: str = "gregorian") -> dict | None:
