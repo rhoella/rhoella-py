@@ -100,6 +100,11 @@ fn measurement_data(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn canonical_locale(locale: &str) -> PyResult<String> {
+    rhoella::cldr_data::canonical_locale(locale).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -412,6 +417,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plural_range, m)?)?;
     m.add_function(wrap_pyfunction!(week_data, m)?)?;
     m.add_function(wrap_pyfunction!(measurement_data, m)?)?;
+    m.add_function(wrap_pyfunction!(canonical_locale, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;
