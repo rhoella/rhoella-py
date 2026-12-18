@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.50](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.50) — 2026-12-18
+
+The last extension surfaces (rhoella/rhoella#248-#251): `locale_keywords(locale)` parses the BCP 47 `-u-` extension; `segmentations(locale)` / `sentence_suppressions(locale)` read the segmentation metadata; `unit_gender(unit, locale, form)` and `unit_grammatical_pattern(unit, count, locale, form, grammatical_case)` expose the units grammatical variants; `emoji_derived_annotation(emoji, locale)` / `emoji_derived_annotations(locale)` the derived emoji annotation maps (77 locales, per-key ladder fallback). Fixture to rhoella-cldr v0.2.38; the PyO3 bridge through the Rust core 0.3.51; the 123-case extensions oracle (`test_extensions.py`) pins the surface and runs in CI.
+
 ## [v0.3.49](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.49) — 2026-12-18
 
 The person names (rhoella/rhoella#245): `person_names(locale)` returns the locale's personNames record through the subtag ladder — `givenFirst` / `surnameFirst` lists, formality, length, space replacements, initial patterns, the `personName` graph and `sampleName`; `person_name_order(locale)` the locale's default name order (`givenFirst` or `surnameFirst`); `person_name_pattern(locale, order=..., length=..., usage=..., formality=...)` one pattern from the graph (defaults: the locale's order / length / formality, the `referring` usage). Fixture to rhoella-cldr v0.2.37; the PyO3 bridge through the Rust core 0.3.50; the 287-case oracle (`test_person_names.py`) pins the surface and runs in CI.
