@@ -668,6 +668,60 @@ def zone_alias(zone_id: str) -> dict | None:
     return table.get(str(zone_id))
 
 
+def _person_name_locales() -> list:
+    return [key for key in _artifact_locale_keys("person-names") if key != "manifest"]
+
+
+def person_names(locale: str = "en-US") -> dict | None:
+    """The person-names record for a locale (rhoella/rhoella#245): the
+    personNames record through the subtag ladder. None for a locale the
+    package lacks."""
+    key = _resolve(locale, _person_name_locales())
+    if key is None:
+        return None
+    return _load_artifact(f"person-names/{key}.json")["person_names"]
+
+
+def person_name_order(locale: str = "en-US") -> str | None:
+    """The locale's default name order (rhoella/rhoella#245):
+    "surnameFirst" when the record's surnameFirst list carries the
+    locale's language, else "givenFirst". None for a locale the package
+    lacks."""
+    key = _resolve(locale, _person_name_locales())
+    if key is None:
+        return None
+    record = _load_artifact(f"person-names/{key}.json")["person_names"]
+    language = key.split("-")[0]
+    surname_first = record.get("surnameFirst") or []
+    return "surnameFirst" if language in surname_first else "givenFirst"
+
+
+def person_name_pattern(locale: str = "en-US", order: str | None = None,
+                        length: str | None = None, usage: str | None = None,
+                        formality: str | None = None) -> str | None:
+    """One person-name pattern (rhoella/rhoella#245): the pattern string
+    from the personName graph (order x length x usage x formality).
+    Defaults: order = person_name_order(locale), length and formality =
+    the record's defaults, usage = "referring"."""
+    key = _resolve(locale, _person_name_locales())
+    if key is None:
+        return None
+    record = _load_artifact(f"person-names/{key}.json")["person_names"]
+    language = key.split("-")[0]
+    surname_first = (record.get("surnameFirst") or [])
+    chosen_order = order if order is not None else \
+        ("surnameFirst" if language in surname_first else "givenFirst")
+    chosen_length = length if length is not None else record.get("length")
+    chosen_usage = usage if usage is not None else "referring"
+    chosen_formality = formality if formality is not None else record.get("formality")
+    node = record.get("personName")
+    for part in (chosen_order, chosen_length, chosen_usage, chosen_formality):
+        if not isinstance(node, dict):
+            return None
+        node = node.get(part)
+    return node if isinstance(node, str) else None
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

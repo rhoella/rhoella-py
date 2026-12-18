@@ -2003,6 +2003,31 @@ def zone_alias(zone_id: str) -> dict | None:
     return Cldr.zone_alias(zone_id)
 
 
+def person_names(locale: str = "en-US") -> dict | None:
+    """The person-names record for a locale (rhoella/rhoella#245)."""
+    if _native_active():
+        value = _native_call(_NATIVE.person_names, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.person_names(locale)
+
+
+def person_name_order(locale: str = "en-US") -> str | None:
+    """The locale's default name order (rhoella/rhoella#245)."""
+    if _native_active():
+        return _native_call(_NATIVE.person_name_order, locale)
+    return Cldr.person_name_order(locale)
+
+
+def person_name_pattern(locale: str = "en-US", order: str | None = None,
+                        length: str | None = None, usage: str | None = None,
+                        formality: str | None = None) -> str | None:
+    """One person-name pattern from the personName graph (rhoella/rhoella#245)."""
+    if _native_active():
+        return _native_call(_NATIVE.person_name_pattern, locale, order, length, usage, formality)
+    return Cldr.person_name_pattern(locale, order=order, length=length,
+                                    usage=usage, formality=formality)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
