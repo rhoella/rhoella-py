@@ -451,6 +451,30 @@ def windows_zone_name(iana_id: str) -> str | None:
     return None
 
 
+def subdivision_contains(code: str) -> list | None:
+    """The subdivision containment record for a code (rhoella/rhoella#227):
+    the container code's contained subdivision codes — GB -> gbeng gbnir
+    gbsct gbwls; aznx -> azbab ... None for an unknown code."""
+    return _load_artifact("subdivision-containment.json")["containers"].get(str(code))
+
+
+def subdivision_container(code: str) -> str | None:
+    """The container of a subdivision code (rhoella/rhoella#227): the
+    reverse of the containment map — usak -> US; azbab -> aznx. None for an
+    unknown subdivision code."""
+    code = str(code)
+    for container, subdivisions in _load_artifact("subdivision-containment.json")["containers"].items():
+        if code in subdivisions:
+            return container
+    return None
+
+
+def subdivision_containment() -> dict:
+    """The whole subdivision containment registry (rhoella/rhoella#227):
+    container code -> [subdivision codes] over the 413 containers."""
+    return _load_artifact("subdivision-containment.json")["containers"]
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

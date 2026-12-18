@@ -65,6 +65,7 @@ jobs:
       - run: python3 test_numbering_systems.py
       - run: python3 test_territory_containment.py
       - run: python3 test_windows_zones.py
+      - run: python3 test_subdivision_containment.py
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
       # maturin wheel) before its parity gate runs.

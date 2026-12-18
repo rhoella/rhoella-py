@@ -1851,6 +1851,32 @@ def windows_zone_name(iana_id: str) -> str | None:
     return Cldr.windows_zone_name(iana_id)
 
 
+def subdivision_contains(code: str) -> list | None:
+    """The subdivision containment record for a code (rhoella/rhoella#227):
+    the container code's contained subdivision codes. None for an unknown
+    code."""
+    if _native_active():
+        value = _native_call(_NATIVE.subdivision_contains, code)
+        return _json.loads(value) if value is not None else None
+    return Cldr.subdivision_contains(code)
+
+
+def subdivision_container(code: str) -> str | None:
+    """The container of a subdivision code (rhoella/rhoella#227): the
+    unique reverse lookup. None for an unknown subdivision code."""
+    if _native_active():
+        return _native_call(_NATIVE.subdivision_container, code)
+    return Cldr.subdivision_container(code)
+
+
+def subdivision_containment() -> dict:
+    """The whole subdivision containment registry (rhoella/rhoella#227):
+    container code -> [subdivision codes] over the 413 containers."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.subdivision_containment))
+    return Cldr.subdivision_containment()
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
