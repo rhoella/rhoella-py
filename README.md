@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -55,6 +55,11 @@ NUMBER default registry and the engine API:
     language_match_distance("en-AU", "en-GB")  # 3 (language matching)
     language_match_distance("en-US", "en-GB")  # 5
     len(language_matching()["language_match"]) # 381
+    grammatical_features("de")["grammatical_case"]  # ["nominative", "genitive", "dative", "accusative"]
+    grammatical_features("ru")["units"]["grammatical_case"]  # 6 units-scope cases
+    grammatical_derivations("de")["derive_compound"]["gender"]["times"]  # "1"
+    person_list_gender("es")            # "maleTaints"
+    grammatical_data()["locales"]["en"] # {}
     calendar_symbols("en")              # months / days / dayPeriods
     calendar_symbols("en", "hebrew")    # non-gregorian calendar tables
     time_zone_name("America/New_York")  # Eastern Time (time zone names)
