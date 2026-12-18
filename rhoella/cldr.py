@@ -635,6 +635,39 @@ def emoji_annotations(locale: str = "en-US") -> dict | None:
     return _load_artifact(f"annotations/{key}.json")["annotations"]
 
 
+def bcp47_keywords() -> dict:
+    """The whole BCP 47 extension keyword registry (rhoella/rhoella#242):
+    the u and t extension tables (29 u keys, 8 t keys, 1,080 values)."""
+    return _load_artifact("bcp47-keywords.json")["keywords"]
+
+
+def bcp47_keyword(key: str) -> dict | None:
+    """The BCP 47 keyword record for a key (rhoella/rhoella#242): the
+    {description, alias?, value_type?, values} record; the key is looked
+    up across the u then t extension tables. None for an unknown key."""
+    keywords = _load_artifact("bcp47-keywords.json")["keywords"]
+    code = str(key)
+    for extension in ("u", "t"):
+        table = keywords.get(extension, {})
+        if code in table:
+            return table[code]
+    return None
+
+
+def subdivision_alias(code: str) -> dict | None:
+    """The subdivision alias record for a code (rhoella/rhoella#242):
+    {replacement, reason}; None for an unknown code."""
+    table = _load_artifact("subdivision-zone-aliases.json")["subdivision_aliases"]
+    return table.get(str(code))
+
+
+def zone_alias(zone_id: str) -> dict | None:
+    """The time zone alias record for a zone id (rhoella/rhoella#242):
+    {replacement, reason}; None for an unknown zone."""
+    table = _load_artifact("subdivision-zone-aliases.json")["zone_aliases"]
+    return table.get(str(zone_id))
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

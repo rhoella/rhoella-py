@@ -38,6 +38,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      grammatical_data, grammatical_features,
                      grammatical_derivations, person_list_gender,
                      emoji_annotation, emoji_annotations,
+                     bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -82,7 +83,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "language_matching", "language_match_distance",
                 "grammatical_data", "grammatical_features",
                 "grammatical_derivations", "person_list_gender",
-                "emoji_annotation", "emoji_annotations"):
+                "emoji_annotation", "emoji_annotations",
+                "bcp47_keywords", "bcp47_keyword", "subdivision_alias", "zone_alias"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -196,6 +198,19 @@ for locale in ("en", "en-AU", "en-US", "de", "ja", "xx", "bo", "nb-NO"):
     value = _native.emoji_annotations(locale)
     assert (json.loads(value) if value is not None else None) == \
         emoji_annotations(locale), locale
+for key in ("ca", "co", "nu", "tz", "m0", "t0", "zz", "xx"):
+    value = _native.bcp47_keyword(key)
+    assert (json.loads(value) if value is not None else None) == \
+        bcp47_keyword(key), key
+assert json.loads(_native.bcp47_keywords()) == bcp47_keywords()
+for code in ("cn11", "lud", "cnbj", "zz"):
+    value = _native.subdivision_alias(code)
+    assert (json.loads(value) if value is not None else None) == \
+        subdivision_alias(code), code
+for zone in ("Africa/Timbuktu", "America/Montreal", "CST6CDT", "SystemV/PST8", "America/Nope"):
+    value = _native.zone_alias(zone)
+    assert (json.loads(value) if value is not None else None) == \
+        zone_alias(zone), zone
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

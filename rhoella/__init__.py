@@ -1972,6 +1972,37 @@ def emoji_annotations(locale: str = "en-US") -> dict | None:
     return Cldr.emoji_annotations(locale)
 
 
+def bcp47_keywords() -> dict:
+    """The whole BCP 47 extension keyword registry (rhoella/rhoella#242)."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.bcp47_keywords))
+    return Cldr.bcp47_keywords()
+
+
+def bcp47_keyword(key: str) -> dict | None:
+    """The BCP 47 keyword record for a key (rhoella/rhoella#242)."""
+    if _native_active():
+        value = _native_call(_NATIVE.bcp47_keyword, key)
+        return _json.loads(value) if value is not None else None
+    return Cldr.bcp47_keyword(key)
+
+
+def subdivision_alias(code: str) -> dict | None:
+    """The subdivision alias record for a code (rhoella/rhoella#242)."""
+    if _native_active():
+        value = _native_call(_NATIVE.subdivision_alias, code)
+        return _json.loads(value) if value is not None else None
+    return Cldr.subdivision_alias(code)
+
+
+def zone_alias(zone_id: str) -> dict | None:
+    """The time zone alias record for a zone id (rhoella/rhoella#242)."""
+    if _native_active():
+        value = _native_call(_NATIVE.zone_alias, zone_id)
+        return _json.loads(value) if value is not None else None
+    return Cldr.zone_alias(zone_id)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
