@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -67,6 +67,12 @@ NUMBER default registry and the engine API:
     bcp47_keyword("ca")["values"]["gregory"]["alias"]  # "gregorian" (BCP 47 keywords)
     subdivision_alias("cn11")           # {"replacement": "cnbj", "reason": "deprecated"}
     zone_alias("Africa/Timbuktu")       # {"replacement": "Africa/Bamako", ...}
+    locale_keywords("de-u-co-phonebk")  # {"co": "phonebk"} (BCP 47 -u- keywords)
+    len(sentence_suppressions("en"))    # 151
+    unit_gender("length-kilometer", "de")        # "masculine"
+    unit_grammatical_pattern("length-kilometer", "other", "de", grammatical_case="dative")
+                                            # "{0} Kilometern"
+    emoji_derived_annotation("👋🏻")["tts"]  # ["waving hand: light skin tone"]
     person_name_order("ja")              # "surnameFirst" (person names)
     person_name_pattern("en")            # "{given-informal} {surname}"
     calendar_symbols("en")              # months / days / dayPeriods

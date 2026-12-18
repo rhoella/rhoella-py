@@ -40,6 +40,9 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      emoji_annotation, emoji_annotations,
                      bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias,
                      person_names, person_name_order, person_name_pattern,
+                     locale_keywords, segmentations, sentence_suppressions,
+                     unit_gender, unit_grammatical_pattern,
+                     emoji_derived_annotation, emoji_derived_annotations,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -86,7 +89,10 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "grammatical_derivations", "person_list_gender",
                 "emoji_annotation", "emoji_annotations",
                 "bcp47_keywords", "bcp47_keyword", "subdivision_alias", "zone_alias",
-                "person_names", "person_name_order", "person_name_pattern"):
+                "person_names", "person_name_order", "person_name_pattern",
+                "locale_keywords", "segmentations", "sentence_suppressions",
+                "unit_gender", "unit_grammatical_pattern",
+                "emoji_derived_annotation", "emoji_derived_annotations"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -224,6 +230,36 @@ assert _native.person_name_pattern("en", order="givenFirst", length="short",
     person_name_pattern("en", order="givenFirst", length="short",
                         usage="addressing", formality="formal")
 assert _native.person_name_pattern("en", usage="nope") is None
+for locale in ("de-u-co-phonebk", "en-US-u-ca-gregory-nu-latn", "en", "en-x-u-foo"):
+    value = _native.locale_keywords(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        locale_keywords(locale), locale
+for locale in ("en", "de-AT", "ja", "xx"):
+    value = _native.segmentations(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        segmentations(locale), locale
+    value = _native.sentence_suppressions(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        sentence_suppressions(locale), locale
+for unit, locale, form in (("length-kilometer", "de", "long"),
+                           ("duration-hour", "de", "long"),
+                           ("length-kilometer", "en", "long")):
+    assert _native.unit_gender(unit, locale, form) == \
+        unit_gender(unit, locale, form), (unit, locale)
+for unit, count, locale, form, grammatical_case in (
+        ("length-kilometer", "other", "de", "long", "dative"),
+        ("length-kilometer", "one", "de", "long", "genitive"),
+        ("length-kilometer", "other", "de", "long", "nope")):
+    assert _native.unit_grammatical_pattern(unit, count, locale, form, grammatical_case) == \
+        unit_grammatical_pattern(unit, count, locale, form, grammatical_case), (unit, locale)
+for emoji, locale in (("👋🏻", "en"), ("👋🏻", "en-AU"), ("😀", "en")):
+    value = _native.emoji_derived_annotation(emoji, locale)
+    assert (json.loads(value) if value is not None else None) == \
+        emoji_derived_annotation(emoji, locale), (emoji, locale)
+for locale in ("en", "en-AU", "xx"):
+    value = _native.emoji_derived_annotations(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        emoji_derived_annotations(locale), locale
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

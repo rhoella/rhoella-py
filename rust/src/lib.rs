@@ -314,6 +314,58 @@ fn person_name_pattern(
 }
 
 #[pyfunction]
+fn locale_keywords(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::locale_keywords(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn segmentations(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::segmentations(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn sentence_suppressions(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::sentence_suppressions(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn unit_gender(unit: &str, locale: &str, form: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::unit_gender(unit, locale, form).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn unit_grammatical_pattern(
+    unit: &str,
+    count: &str,
+    locale: &str,
+    form: &str,
+    grammatical_case: &str,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::unit_grammatical_pattern(unit, count, locale, form, grammatical_case)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn emoji_derived_annotation(emoji: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::emoji_derived_annotation(emoji, locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn emoji_derived_annotations(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::emoji_derived_annotations(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -657,6 +709,13 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(person_names, m)?)?;
     m.add_function(wrap_pyfunction!(person_name_order, m)?)?;
     m.add_function(wrap_pyfunction!(person_name_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(locale_keywords, m)?)?;
+    m.add_function(wrap_pyfunction!(segmentations, m)?)?;
+    m.add_function(wrap_pyfunction!(sentence_suppressions, m)?)?;
+    m.add_function(wrap_pyfunction!(unit_gender, m)?)?;
+    m.add_function(wrap_pyfunction!(unit_grammatical_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(emoji_derived_annotation, m)?)?;
+    m.add_function(wrap_pyfunction!(emoji_derived_annotations, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;

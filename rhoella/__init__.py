@@ -2028,6 +2028,63 @@ def person_name_pattern(locale: str = "en-US", order: str | None = None,
                                     usage=usage, formality=formality)
 
 
+def locale_keywords(locale: str = "en-US") -> dict | None:
+    """The Unicode locale extension (-u-) keywords of a locale id (rhoella/rhoella#248)."""
+    if _native_active():
+        value = _native_call(_NATIVE.locale_keywords, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.locale_keywords(locale)
+
+
+def segmentations(locale: str = "en-US") -> dict | None:
+    """The segmentation metadata for a locale (rhoella/rhoella#249)."""
+    if _native_active():
+        value = _native_call(_NATIVE.segmentations, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.segmentations(locale)
+
+
+def sentence_suppressions(locale: str = "en-US") -> list | None:
+    """The SentenceBreak suppression list for a locale (rhoella/rhoella#249)."""
+    if _native_active():
+        value = _native_call(_NATIVE.sentence_suppressions, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.sentence_suppressions(locale)
+
+
+def unit_gender(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
+    """The unit's grammatical gender (rhoella/rhoella#250)."""
+    if _native_active():
+        return _native_call(_NATIVE.unit_gender, unit, locale, form)
+    return Cldr.unit_gender(unit, locale, form)
+
+
+def unit_grammatical_pattern(unit: str, count, locale: str = "en-US",
+                             form: str = "long",
+                             grammatical_case: str = "") -> str | None:
+    """The case-qualified unit pattern (rhoella/rhoella#250)."""
+    if _native_active():
+        return _native_call(_NATIVE.unit_grammatical_pattern, unit, str(count),
+                            locale, form, grammatical_case)
+    return Cldr.unit_grammatical_pattern(unit, count, locale, form, grammatical_case)
+
+
+def emoji_derived_annotation(emoji: str, locale: str = "en-US") -> dict | None:
+    """The derived emoji annotation record for one emoji (rhoella/rhoella#251)."""
+    if _native_active():
+        value = _native_call(_NATIVE.emoji_derived_annotation, emoji, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.emoji_derived_annotation(emoji, locale)
+
+
+def emoji_derived_annotations(locale: str = "en-US") -> dict | None:
+    """The derived emoji annotation map for a locale (rhoella/rhoella#251)."""
+    if _native_active():
+        value = _native_call(_NATIVE.emoji_derived_annotations, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.emoji_derived_annotations(locale)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

@@ -722,6 +722,116 @@ def person_name_pattern(locale: str = "en-US", order: str | None = None,
     return node if isinstance(node, str) else None
 
 
+def locale_keywords(locale: str = "en-US") -> dict | None:
+    """The Unicode locale extension (-u-) keywords of a locale id
+    (rhoella/rhoella#248): the keyword map — de-u-co-phonebk ->
+    {"co": "phonebk"}, en-US-u-ca-gregory-nu-latn -> {"ca": "gregory",
+    "nu": "latn"} — with a valueless key mapping to True and multi-subtag
+    values joined with "-". None when the locale carries no -u-
+    extension."""
+    parts = str(locale).replace("_", "-").split("-")
+    start = None
+    for index in range(1, len(parts)):
+        if len(parts[index]) == 1:
+            start = index
+            break
+    if start is None or parts[start].lower() != "u":
+        return None
+    keywords = {}
+    key = None
+    value = None
+    for part in parts[start + 1:]:
+        if len(part) == 1:
+            break
+        if len(part) == 2:
+            if key is not None:
+                keywords[key] = value if value is not None else True
+            key = part
+            value = None
+        elif key is not None:
+            value = part if value is None else f"{value}-{part}"
+    if key is not None:
+        keywords[key] = value if value is not None else True
+    return keywords
+
+
+def segmentations(locale: str = "en-US") -> dict | None:
+    """The segmentation metadata for a locale (rhoella/rhoella#249): the
+    break-type records through the subtag ladder. None for a locale the
+    package lacks."""
+    table = _load_artifact("segmentations.json")["locales"]
+    key = _resolve(locale, table.keys())
+    return table.get(key) if key is not None else None
+
+
+def sentence_suppressions(locale: str = "en-US") -> list | None:
+    """The SentenceBreak suppression list for a locale
+    (rhoella/rhoella#249): the abbreviations that do not end a sentence,
+    through the subtag ladder. None when absent / unknown."""
+    record = segmentations(locale)
+    if not isinstance(record, dict):
+        return None
+    sentence = record.get("SentenceBreak")
+    if not isinstance(sentence, dict):
+        return None
+    return sentence.get("standard")
+
+
+def unit_gender(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
+    """The unit's grammatical gender (rhoella/rhoella#250)."""
+    entry = _unit_entry(unit, locale, form)
+    if entry is None:
+        return None
+    return entry.get("gender")
+
+
+def unit_grammatical_pattern(unit: str, count, locale: str = "en-US",
+                             form: str = "long",
+                             grammatical_case: str = "") -> str | None:
+    """The case-qualified unit pattern (rhoella/rhoella#250): the pattern
+    for a grammatical case and count from the entry's grammatical map; the
+    "other" category is the fallback. None when the locale/unit carries no
+    such case pattern."""
+    entry = _unit_entry(unit, locale, form)
+    if entry is None:
+        return None
+    grammatical = entry.get("grammatical") or {}
+    table = grammatical.get(str(grammatical_case))
+    if not isinstance(table, dict):
+        return None
+    category = _count_category(count, locale)
+    return table.get(category) or table.get("other")
+
+
+def _annotation_derived_locales() -> list:
+    return [key for key in _artifact_locale_keys("annotations-derived") if key != "manifest"]
+
+
+def emoji_derived_annotation(emoji: str, locale: str = "en-US") -> dict | None:
+    """The derived emoji annotation record for one emoji
+    (rhoella/rhoella#251) with the per-key ladder fallback."""
+    code = str(emoji)
+    locales = _annotation_derived_locales()
+    parts = str(locale).replace("_", "-").split("-")
+    while parts:
+        candidate = "-".join(parts)
+        if candidate in locales:
+            table = _load_artifact(f"annotations-derived/{candidate}.json")["annotations"]
+            if code in table:
+                return table[code]
+        parts.pop()
+    return None
+
+
+def emoji_derived_annotations(locale: str = "en-US") -> dict | None:
+    """The derived emoji annotation map for a locale
+    (rhoella/rhoella#251) through the subtag ladder."""
+    key = _resolve(locale, _annotation_derived_locales())
+    if key is None:
+        return None
+    return _load_artifact(f"annotations-derived/{key}.json")["annotations"]
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
