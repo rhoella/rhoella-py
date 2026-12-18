@@ -174,6 +174,25 @@ fn windows_zone_name(iana_id: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn subdivision_contains(code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::subdivision_contains(code)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn subdivision_container(code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::subdivision_container(code).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn subdivision_containment() -> PyResult<String> {
+    rhoella::cldr_data::subdivision_containment()
+        .map(|value| value.to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -497,6 +516,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(windows_zone, m)?)?;
     m.add_function(wrap_pyfunction!(windows_zones, m)?)?;
     m.add_function(wrap_pyfunction!(windows_zone_name, m)?)?;
+    m.add_function(wrap_pyfunction!(subdivision_contains, m)?)?;
+    m.add_function(wrap_pyfunction!(subdivision_container, m)?)?;
+    m.add_function(wrap_pyfunction!(subdivision_containment, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;

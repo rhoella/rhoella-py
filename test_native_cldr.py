@@ -31,6 +31,8 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      territory_containment, territory_contains,
                      territory_containers,
                      windows_zone, windows_zones, windows_zone_name,
+                     subdivision_contains, subdivision_container,
+                     subdivision_containment,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -68,7 +70,9 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "default_numbering_system", "other_numbering_systems",
                 "territory_containment", "territory_contains",
                 "territory_containers",
-                "windows_zone", "windows_zones", "windows_zone_name"):
+                "windows_zone", "windows_zones", "windows_zone_name",
+                "subdivision_contains", "subdivision_container",
+                "subdivision_containment"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -143,6 +147,13 @@ assert json.loads(_native.windows_zones()) == windows_zones()
 for iana_id in ("America/New_York", "Europe/London", "Asia/Shanghai",
                 "Etc/UTC", "Nope/Zone"):
     assert _native.windows_zone_name(iana_id) == windows_zone_name(iana_id), iana_id
+for code in ("AD", "AZ", "aznx", "GB", "US", "ZZ", "usak", "Nope"):
+    value = _native.subdivision_contains(code)
+    assert (json.loads(value) if value is not None else None) == \
+        subdivision_contains(code), code
+    assert _native.subdivision_container(code) == \
+        subdivision_container(code), code
+assert json.loads(_native.subdivision_containment()) == subdivision_containment()
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",
