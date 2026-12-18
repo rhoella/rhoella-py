@@ -37,6 +37,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      language_matching, language_match_distance,
                      grammatical_data, grammatical_features,
                      grammatical_derivations, person_list_gender,
+                     emoji_annotation, emoji_annotations,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -80,7 +81,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "character_fallback", "character_fallbacks",
                 "language_matching", "language_match_distance",
                 "grammatical_data", "grammatical_features",
-                "grammatical_derivations", "person_list_gender"):
+                "grammatical_derivations", "person_list_gender",
+                "emoji_annotation", "emoji_annotations"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -184,6 +186,16 @@ for locale in ("de", "en", "ja", "ru", "pl", "he", "fil",
     assert _native.person_list_gender(locale) == \
         person_list_gender(locale), locale
 assert json.loads(_native.grammatical_data()) == grammatical_data()
+for emoji, locale in (("😀", "en"), ("😀", "en-AU"), ("😃", "en-AU"),
+                      ("👍", "en-US"), ("😀", "de-AT"), ("😀", "xx"),
+                      ("😀", "nb-NO"), ("x", "en")):
+    value = _native.emoji_annotation(emoji, locale)
+    assert (json.loads(value) if value is not None else None) == \
+        emoji_annotation(emoji, locale), (emoji, locale)
+for locale in ("en", "en-AU", "en-US", "de", "ja", "xx", "bo", "nb-NO"):
+    value = _native.emoji_annotations(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        emoji_annotations(locale), locale
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

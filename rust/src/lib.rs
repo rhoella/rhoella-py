@@ -245,6 +245,20 @@ fn person_list_gender(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn emoji_annotation(emoji: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::emoji_annotation(emoji, locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn emoji_annotations(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::emoji_annotations(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -579,6 +593,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(grammatical_features, m)?)?;
     m.add_function(wrap_pyfunction!(grammatical_derivations, m)?)?;
     m.add_function(wrap_pyfunction!(person_list_gender, m)?)?;
+    m.add_function(wrap_pyfunction!(emoji_annotation, m)?)?;
+    m.add_function(wrap_pyfunction!(emoji_annotations, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;

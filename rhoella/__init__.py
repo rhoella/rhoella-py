@@ -1952,6 +1952,26 @@ def person_list_gender(locale: str = "en-US") -> str | None:
     return Cldr.person_list_gender(locale)
 
 
+def emoji_annotation(emoji: str, locale: str = "en-US") -> dict | None:
+    """The emoji annotation record for one emoji (rhoella/rhoella#239):
+    {"default": [keywords...], "tts": [name]} — the locale's own
+    annotation map first, then its parent subtag maps (en-AU -> en);
+    None when no candidate carries the key."""
+    if _native_active():
+        value = _native_call(_NATIVE.emoji_annotation, emoji, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.emoji_annotation(emoji, locale)
+
+
+def emoji_annotations(locale: str = "en-US") -> dict | None:
+    """The emoji annotation map for a locale (rhoella/rhoella#239):
+    through the subtag ladder; None for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.emoji_annotations, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.emoji_annotations(locale)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
