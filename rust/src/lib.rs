@@ -287,6 +287,32 @@ fn zone_alias(zone_id: &str) -> PyResult<Option<String>> {
         .map_err(cldr_error)
 }
 
+
+#[pyfunction]
+fn person_names(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::person_names(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn person_name_order(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::person_name_order(locale).map_err(cldr_error)
+}
+
+#[pyfunction]
+#[pyo3(signature = (locale="en-US", order=None, length=None, usage=None, formality=None))]
+fn person_name_pattern(
+    locale: &str,
+    order: Option<&str>,
+    length: Option<&str>,
+    usage: Option<&str>,
+    formality: Option<&str>,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::person_name_pattern(locale, order, length, usage, formality)
+        .map_err(cldr_error)
+}
+
 #[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
@@ -628,6 +654,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(bcp47_keyword, m)?)?;
     m.add_function(wrap_pyfunction!(subdivision_alias, m)?)?;
     m.add_function(wrap_pyfunction!(zone_alias, m)?)?;
+    m.add_function(wrap_pyfunction!(person_names, m)?)?;
+    m.add_function(wrap_pyfunction!(person_name_order, m)?)?;
+    m.add_function(wrap_pyfunction!(person_name_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;

@@ -39,6 +39,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      grammatical_derivations, person_list_gender,
                      emoji_annotation, emoji_annotations,
                      bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias,
+                     person_names, person_name_order, person_name_pattern,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -84,7 +85,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "grammatical_data", "grammatical_features",
                 "grammatical_derivations", "person_list_gender",
                 "emoji_annotation", "emoji_annotations",
-                "bcp47_keywords", "bcp47_keyword", "subdivision_alias", "zone_alias"):
+                "bcp47_keywords", "bcp47_keyword", "subdivision_alias", "zone_alias",
+                "person_names", "person_name_order", "person_name_pattern"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -211,6 +213,17 @@ for zone in ("Africa/Timbuktu", "America/Montreal", "CST6CDT", "SystemV/PST8", "
     value = _native.zone_alias(zone)
     assert (json.loads(value) if value is not None else None) == \
         zone_alias(zone), zone
+for locale in ("en", "en-US", "ja", "de-AT", "zh", "xx"):
+    value = _native.person_names(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        person_names(locale), locale
+    assert _native.person_name_order(locale) == person_name_order(locale), locale
+    assert _native.person_name_pattern(locale) == person_name_pattern(locale), locale
+assert _native.person_name_pattern("en", order="givenFirst", length="short",
+                                   usage="addressing", formality="formal") == \
+    person_name_pattern("en", order="givenFirst", length="short",
+                        usage="addressing", formality="formal")
+assert _native.person_name_pattern("en", usage="nope") is None
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

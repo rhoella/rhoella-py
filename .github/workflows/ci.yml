@@ -71,6 +71,7 @@ jobs:
       - run: python3 test_grammatical_features.py
       - run: python3 test_annotations.py
       - run: python3 test_bcp47.py
+      - run: python3 test_person_names.py
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
       # maturin wheel) before its parity gate runs.
