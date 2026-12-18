@@ -258,6 +258,35 @@ fn emoji_annotations(locale: &str) -> PyResult<Option<String>> {
         .map_err(cldr_error)
 }
 
+
+#[pyfunction]
+fn bcp47_keywords() -> PyResult<String> {
+    rhoella::cldr_data::bcp47_keywords()
+        .map(|value| value.to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn bcp47_keyword(key: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::bcp47_keyword(key)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn subdivision_alias(code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::subdivision_alias(code)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn zone_alias(zone_id: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::zone_alias(zone_id)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
 #[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
@@ -595,6 +624,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(person_list_gender, m)?)?;
     m.add_function(wrap_pyfunction!(emoji_annotation, m)?)?;
     m.add_function(wrap_pyfunction!(emoji_annotations, m)?)?;
+    m.add_function(wrap_pyfunction!(bcp47_keywords, m)?)?;
+    m.add_function(wrap_pyfunction!(bcp47_keyword, m)?)?;
+    m.add_function(wrap_pyfunction!(subdivision_alias, m)?)?;
+    m.add_function(wrap_pyfunction!(zone_alias, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;
