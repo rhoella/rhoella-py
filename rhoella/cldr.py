@@ -605,6 +605,36 @@ def person_list_gender(locale: str = "en-US") -> str | None:
     return table.get(key) if key is not None else None
 
 
+def emoji_annotation(emoji: str, locale: str = "en-US") -> dict | None:
+    """The emoji annotation record for one emoji (rhoella/rhoella#239):
+    {"default": [keywords...], "tts": [name]} — the locale's own
+    annotation map first, then its parent subtag maps (en-AU -> en);
+    None when no candidate carries the key."""
+    code = str(emoji)
+    locales = [key for key in _artifact_locale_keys("annotations") if key != "manifest"]
+    parts = str(locale).replace("_", "-").split("-")
+    while parts:
+        candidate = "-".join(parts)
+        if candidate in locales:
+            table = _load_artifact(f"annotations/{candidate}.json")["annotations"]
+            if code in table:
+                return table[code]
+        parts.pop()
+    return None
+
+
+def emoji_annotations(locale: str = "en-US") -> dict | None:
+    """The emoji annotation map for a locale (rhoella/rhoella#239): the
+    locale's own annotations/<locale>.json map through the subtag ladder
+    — the 78 baked CLDR annotation locales (some partial override maps).
+    None for a locale the package lacks."""
+    locales = [key for key in _artifact_locale_keys("annotations") if key != "manifest"]
+    key = _resolve(locale, locales)
+    if key is None:
+        return None
+    return _load_artifact(f"annotations/{key}.json")["annotations"]
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
