@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
 NUMBER default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -50,6 +50,8 @@ NUMBER default registry and the engine API:
     windows_zone_name("America/New_York")  # "Eastern Standard Time"
     subdivision_contains("GB")          # ["gbeng", "gbnir", "gbsct", "gbwls"]
     subdivision_container("usak")       # "US"
+    character_fallback("U+2015")        # ["—", "-"]
+    character_fallbacks()["U+00AD"]     # ["-"]
     calendar_symbols("en")              # months / days / dayPeriods
     calendar_symbols("en", "hebrew")    # non-gregorian calendar tables
     time_zone_name("America/New_York")  # Eastern Time (time zone names)

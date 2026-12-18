@@ -1877,6 +1877,24 @@ def subdivision_containment() -> dict:
     return Cldr.subdivision_containment()
 
 
+def character_fallback(code: str) -> list | None:
+    """The character fallback record for a code point (rhoella/rhoella#230):
+    the ordered substitute strings for a U+XXXX code point. None for an
+    unknown code point."""
+    if _native_active():
+        value = _native_call(_NATIVE.character_fallback, code)
+        return _json.loads(value) if value is not None else None
+    return Cldr.character_fallback(code)
+
+
+def character_fallbacks() -> dict:
+    """The whole character fallback registry (rhoella/rhoella#230): the
+    169 code points -> ordered substitute strings."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.character_fallbacks))
+    return Cldr.character_fallbacks()
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
