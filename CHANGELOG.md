@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.44](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.44) — 2026-12-18
+
+The character fallbacks (rhoella/rhoella#230): `character_fallback(code)` returns the ordered substitute strings for a `U+XXXX` code point — `U+00AD` → `-`, `U+2015` → `—` then `-`, `U+00A9` → `(C)`, `U+058F` → `AMD`, `U+FF9E` → `゛`, `U+3000` → two spaces, `U+20B5` → `¢`, `Ȼ`, `GHS`; `None` for an unknown code point. `character_fallbacks()` returns the whole 169-entry map (179 substitute strings). Fixture to rhoella-cldr v0.2.32; the PyO3 bridge through the Rust core 0.3.45; the 173-case oracle (`test_character_fallbacks.py`) pins the surface and runs in CI.
+
 ## [v0.3.43](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.43) — 2026-12-18
 
 The subdivision containment (rhoella/rhoella#227): `subdivision_contains(code)` returns a container's contained subdivision codes — `GB` → `gbeng gbnir gbsct gbwls`; `US` → 57 subdivisions; the nested `aznx` → `azbab azcul azkan aznv azord azsad azsah azsar`; `None` for an unknown code. `subdivision_container(code)` returns the unique container of a subdivision (`usak` → `US`; `azbab` → `aznx`; `aznx` → `AZ`; `None` for a code no container carries) and `subdivision_containment()` the whole 413-container map (5,046 subdivisions). Fixture to rhoella-cldr v0.2.31; the PyO3 bridge through the Rust core 0.3.44; the 5,464-case oracle (`test_subdivision_containment.py`) pins the surface and runs in CI.

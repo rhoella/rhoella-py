@@ -33,6 +33,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      windows_zone, windows_zones, windows_zone_name,
                      subdivision_contains, subdivision_container,
                      subdivision_containment,
+                     character_fallback, character_fallbacks,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -72,7 +73,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "territory_containers",
                 "windows_zone", "windows_zones", "windows_zone_name",
                 "subdivision_contains", "subdivision_container",
-                "subdivision_containment"):
+                "subdivision_containment",
+                "character_fallback", "character_fallbacks"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -154,6 +156,11 @@ for code in ("AD", "AZ", "aznx", "GB", "US", "ZZ", "usak", "Nope"):
     assert _native.subdivision_container(code) == \
         subdivision_container(code), code
 assert json.loads(_native.subdivision_containment()) == subdivision_containment()
+for code in ("U+00AD", "U+2015", "U+00A9", "U+20B5", "U+058F", "U+0000", "nope"):
+    value = _native.character_fallback(code)
+    assert (json.loads(value) if value is not None else None) == \
+        character_fallback(code), code
+assert json.loads(_native.character_fallbacks()) == character_fallbacks()
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

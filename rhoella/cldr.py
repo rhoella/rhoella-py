@@ -475,6 +475,20 @@ def subdivision_containment() -> dict:
     return _load_artifact("subdivision-containment.json")["containers"]
 
 
+def character_fallback(code: str) -> list | None:
+    """The character fallback record for a code point (rhoella/rhoella#230):
+    the ordered substitute strings for a U+XXXX code point — U+00AD -> ["-"];
+    U+2015 -> ["—", "-"]; U+00A9 -> ["(C)"]. None for an unknown code
+    point."""
+    return _load_artifact("character-fallbacks.json")["fallbacks"].get(str(code))
+
+
+def character_fallbacks() -> dict:
+    """The whole character fallback registry (rhoella/rhoella#230): the
+    169 code points -> ordered substitute strings."""
+    return _load_artifact("character-fallbacks.json")["fallbacks"]
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

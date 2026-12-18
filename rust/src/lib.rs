@@ -193,6 +193,20 @@ fn subdivision_containment() -> PyResult<String> {
 }
 
 #[pyfunction]
+fn character_fallback(code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::character_fallback(code)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn character_fallbacks() -> PyResult<String> {
+    rhoella::cldr_data::character_fallbacks()
+        .map(|value| value.to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -519,6 +533,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(subdivision_contains, m)?)?;
     m.add_function(wrap_pyfunction!(subdivision_container, m)?)?;
     m.add_function(wrap_pyfunction!(subdivision_containment, m)?)?;
+    m.add_function(wrap_pyfunction!(character_fallback, m)?)?;
+    m.add_function(wrap_pyfunction!(character_fallbacks, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;
