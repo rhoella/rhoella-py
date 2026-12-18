@@ -30,6 +30,7 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      default_numbering_system, other_numbering_systems,
                      territory_containment, territory_contains,
                      territory_containers,
+                     windows_zone, windows_zones, windows_zone_name,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -66,7 +67,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "numbering_system", "numbering_systems",
                 "default_numbering_system", "other_numbering_systems",
                 "territory_containment", "territory_contains",
-                "territory_containers"):
+                "territory_containers",
+                "windows_zone", "windows_zones", "windows_zone_name"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -129,6 +131,18 @@ for code in ("001", "003", "005", "019", "021", "EU", "UN", "155", "QO", "US", "
         territory_contains(code), code
     assert json.loads(_native.territory_containers(code)) == \
         territory_containers(code), code
+for windows_id, territory in (("Eastern Standard Time", "001"),
+                              ("Eastern Standard Time", "CA"),
+                              ("Eastern Standard Time", "FR"),
+                              ("UTC-11", "ZZ")):
+    value = _native.windows_zone(windows_id, territory)
+    assert (json.loads(value) if value is not None else None) == \
+        windows_zone(windows_id, territory), windows_id
+assert _native.windows_zone("Nope Standard Time", "001") is None
+assert json.loads(_native.windows_zones()) == windows_zones()
+for iana_id in ("America/New_York", "Europe/London", "Asia/Shanghai",
+                "Etc/UTC", "Nope/Zone"):
+    assert _native.windows_zone_name(iana_id) == windows_zone_name(iana_id), iana_id
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

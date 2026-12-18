@@ -1824,6 +1824,33 @@ def territory_containers(code: str) -> list:
     return Cldr.territory_containers(code)
 
 
+def windows_zone(windows_id: str, territory: str = "001") -> list | None:
+    """The Windows time zone mapping for a Windows zone id
+    (rhoella/rhoella#224): the IANA time zone ids for the territory — the
+    territory's entry when present, else the 001 default. None for an
+    unknown Windows zone name."""
+    if _native_active():
+        value = _native_call(_NATIVE.windows_zone, windows_id, territory)
+        return _json.loads(value) if value is not None else None
+    return Cldr.windows_zone(windows_id, territory)
+
+
+def windows_zones() -> dict:
+    """The whole Windows time zone mapping registry (rhoella/rhoella#224):
+    Windows zone name -> {territory -> [IANA ids]} over the 142 zones."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.windows_zones))
+    return Cldr.windows_zones()
+
+
+def windows_zone_name(iana_id: str) -> str | None:
+    """The Windows zone name of an IANA time zone id (rhoella/rhoella#224):
+    the reverse of the mapping. None for an unknown IANA id."""
+    if _native_active():
+        return _native_call(_NATIVE.windows_zone_name, iana_id)
+    return Cldr.windows_zone_name(iana_id)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
