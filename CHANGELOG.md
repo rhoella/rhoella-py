@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.45](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.45) — 2026-12-18
+
+The language matching (rhoella/rhoella#233): `language_match_distance(desired, supported)` returns the TR35 §4.4 matching distance between two locale ids — `en-AU` → `en-GB` 3, `en-US` → `en-GB` 5, `es-419` → `es-419` 0, `zh-Hant` → `zh-Hans` 54, `nb` → `no` 1, `ja-Hrkt` → `ja-Jpan` 5, `und` → `en` 134 — over the whole 381-rule `languageMatch` table (paradigm locales, match variables with `+`/`-` membership and `$!` negation, wildcard patterns, oneway rules, level by dash count). `language_matching()` returns the sealed artifact (381 rules, 6 paradigm locales, 4 match variables with expanded regions). Fixture to rhoella-cldr v0.2.33; the PyO3 bridge through the Rust core 0.3.46; the 2,601-case oracle (`test_language_matching.py`) pins the surface and runs in CI.
+
 ## [v0.3.44](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.44) — 2026-12-18
 
 The character fallbacks (rhoella/rhoella#230): `character_fallback(code)` returns the ordered substitute strings for a `U+XXXX` code point — `U+00AD` → `-`, `U+2015` → `—` then `-`, `U+00A9` → `(C)`, `U+058F` → `AMD`, `U+FF9E` → `゛`, `U+3000` → two spaces, `U+20B5` → `¢`, `Ȼ`, `GHS`; `None` for an unknown code point. `character_fallbacks()` returns the whole 169-entry map (179 substitute strings). Fixture to rhoella-cldr v0.2.32; the PyO3 bridge through the Rust core 0.3.45; the 173-case oracle (`test_character_fallbacks.py`) pins the surface and runs in CI.

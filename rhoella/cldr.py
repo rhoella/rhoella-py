@@ -489,6 +489,82 @@ def character_fallbacks() -> dict:
     return _load_artifact("character-fallbacks.json")["fallbacks"]
 
 
+def language_matching() -> dict:
+    """The language-matching data record (rhoella/rhoella#233): the whole
+    baked language-matching resource — paradigm_locales, match_variables,
+    match_variable_regions and the 381 language_match rules in table
+    order."""
+    return _load_artifact("language-matching.json")
+
+
+def language_match_distance(desired: str, supported: str) -> int:
+    """The language-matching distance (rhoella/rhoella#233): TR35's
+    matching distance (MD) between a desired and a supported locale over
+    the written language-matching table — both locales maximized (Likely
+    Subtags; und is not maximized), then per differing subtag in
+    {language, script, region} the first matching rule's distance (`*`
+    wildcards; the $variables expanded over the territory containment;
+    oneway rules in the desired -> supported direction only). An int."""
+    data = _load_artifact("language-matching.json")
+    likely = _load_artifact("likely-subtags.json")["likely_subtags"]
+    desired_fields = _language_match_fields(str(desired), likely)
+    supported_fields = _language_match_fields(str(supported), likely)
+    distance = 0
+    for level in range(3):
+        if desired_fields[level] == supported_fields[level]:
+            continue
+        for candidate in data["language_match"]:
+            if candidate["desired"].count("-") != level:
+                continue
+            if _language_match_rule_matches(candidate, desired_fields,
+                                            supported_fields, data):
+                distance += candidate["distance"]
+                break
+    return distance
+
+
+def _language_match_fields(locale: str, likely: dict):
+    language, script, region = _parse_locale_id(locale)
+    if language != "und":
+        maximum = _maximize_locale_in(likely, locale)
+        if maximum is not None:
+            return _parse_locale_id(maximum)
+    return language, script, region
+
+
+def _language_match_rule_matches(rule: dict, desired_fields, supported_fields,
+                                 data: dict) -> bool:
+    desired_pattern = rule["desired"].split("-")
+    supported_pattern = rule["supported"].split("-")
+    if (_language_match_pattern(desired_pattern, desired_fields, data) and
+            _language_match_pattern(supported_pattern, supported_fields, data)):
+        return True
+    if rule.get("oneway"):
+        return False
+    return (_language_match_pattern(desired_pattern, supported_fields, data) and
+            _language_match_pattern(supported_pattern, desired_fields, data))
+
+
+def _language_match_pattern(pattern: list, fields, data: dict) -> bool:
+    for index, part in enumerate(pattern):
+        value = fields[index] if index < len(fields) else None
+        if not _language_match_field(part, value, data):
+            return False
+    return True
+
+
+def _language_match_field(part: str, value, data: dict) -> bool:
+    if part == "*":
+        return True
+    if part.startswith("$!"):
+        regions = data["match_variable_regions"].get("$" + part[2:], [])
+        return value not in regions
+    if part.startswith("$"):
+        regions = data["match_variable_regions"].get(part, [])
+        return value in regions
+    return part == value
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
