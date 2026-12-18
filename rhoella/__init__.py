@@ -1914,6 +1914,44 @@ def language_match_distance(desired: str, supported: str) -> int:
     return Cldr.language_match_distance(desired, supported)
 
 
+def grammatical_data() -> dict:
+    """The grammatical-features data record (rhoella/rhoella#236): the whole
+    baked grammatical-features resource — the 61 nominal-target locale
+    records, the three derivation records (und, de, fr) and the 55-locale
+    person-list gender policy."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.grammatical_data))
+    return Cldr.grammatical_data()
+
+
+def grammatical_features(locale: str = "en-US") -> dict | None:
+    """The nominal grammatical-feature record for a locale
+    (rhoella/rhoella#236): the grammatical features the language's
+    nominals inflect, through the locale ladder. None for a locale the
+    package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.grammatical_features, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.grammatical_features(locale)
+
+
+def grammatical_derivations(locale: str = "en-US") -> dict:
+    """The grammatical derivation rules for a locale (rhoella/rhoella#236):
+    derive_compound / derive_component — the locale's own record where
+    CLDR carries one (de, fr), else the root und record."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.grammatical_derivations, locale))
+    return Cldr.grammatical_derivations(locale)
+
+
+def person_list_gender(locale: str = "en-US") -> str | None:
+    """The person-list gender policy for a locale (rhoella/rhoella#236):
+    neutral / mixedNeutral / maleTaints, through the locale ladder."""
+    if _native_active():
+        return _native_call(_NATIVE.person_list_gender, locale)
+    return Cldr.person_list_gender(locale)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

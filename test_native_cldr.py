@@ -35,6 +35,8 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      subdivision_containment,
                      character_fallback, character_fallbacks,
                      language_matching, language_match_distance,
+                     grammatical_data, grammatical_features,
+                     grammatical_derivations, person_list_gender,
                      calendar_preference, time_data,
                      day_period, day_period_rules,
                      unit_preferences, unit_preference,
@@ -76,7 +78,9 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "subdivision_contains", "subdivision_container",
                 "subdivision_containment",
                 "character_fallback", "character_fallbacks",
-                "language_matching", "language_match_distance"):
+                "language_matching", "language_match_distance",
+                "grammatical_data", "grammatical_features",
+                "grammatical_derivations", "person_list_gender"):
     assert hasattr(_native, surface), \
         f"the native routing table: {surface} is not on the _NATIVE module"
 
@@ -170,6 +174,16 @@ for desired, supported in (("en-AU", "en-GB"), ("en-US", "en-GB"),
     assert _native.language_match_distance(desired, supported) == \
         language_match_distance(desired, supported), (desired, supported)
 assert json.loads(_native.language_matching()) == language_matching()
+for locale in ("de", "en", "ja", "ru", "pl", "he", "fil",
+               "zh-Hant-TW", "de-AT", "nb-NO", "xx"):
+    value = _native.grammatical_features(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        grammatical_features(locale), locale
+    assert json.loads(_native.grammatical_derivations(locale)) == \
+        grammatical_derivations(locale), locale
+    assert _native.person_list_gender(locale) == \
+        person_list_gender(locale), locale
+assert json.loads(_native.grammatical_data()) == grammatical_data()
 for code in ("JPY", "BHD", "CLF", "CAD", "DKK", "MRU", "HUF", "AMD", "USD", "ZZZ"):
     assert json.loads(_native.currency_fraction(code)) == currency_fraction(code), code
 for locale in ("en", "en-GB", "ja", "th", "zh-Hant", "ar", "hi", "fr-CA",

@@ -565,6 +565,46 @@ def _language_match_field(part: str, value, data: dict) -> bool:
     return part == value
 
 
+def grammatical_data() -> dict:
+    """The grammatical-features data record (rhoella/rhoella#236): the whole
+    baked grammatical-features resource — the 61 nominal-target locale
+    records, the three derivation records (und, de, fr) and the 55-locale
+    person-list gender policy."""
+    return _load_artifact("grammatical-features.json")
+
+
+def grammatical_features(locale: str = "en-US") -> dict | None:
+    """The nominal grammatical-feature record for a locale
+    (rhoella/rhoella#236): the grammatical features the language's
+    nominals inflect — grammatical_case / grammatical_gender /
+    grammatical_definiteness value lists, the units scope restricted
+    lists under units — through the locale ladder. None for a locale the
+    package does not carry; {} for the twelve featureless locales."""
+    table = _load_artifact("grammatical-features.json")["locales"]
+    key = _resolve(locale, table.keys())
+    return table.get(key) if key is not None else None
+
+
+def grammatical_derivations(locale: str = "en-US") -> dict:
+    """The grammatical derivation rules for a locale (rhoella/rhoella#236):
+    derive_compound / derive_component — the locale's own record where
+    CLDR carries one (de, fr), else the root und record."""
+    table = _load_artifact("grammatical-features.json")["derivations"]
+    key = _resolve(locale, table.keys())
+    if key is not None:
+        return table[key]
+    return table["und"]
+
+
+def person_list_gender(locale: str = "en-US") -> str | None:
+    """The person-list gender policy for a locale (rhoella/rhoella#236):
+    neutral / mixedNeutral / maleTaints, through the locale ladder
+    (zh-Hant included). None for a locale the table does not carry."""
+    table = _load_artifact("grammatical-features.json")["person_list_gender"]
+    key = _resolve(locale, table.keys())
+    return table.get(key) if key is not None else None
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
