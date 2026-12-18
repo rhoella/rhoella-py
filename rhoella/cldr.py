@@ -421,6 +421,36 @@ def territory_containers(code: str) -> list:
     return sorted(key for key, record in containers.items() if code in record["contains"])
 
 
+def windows_zone(windows_id: str, territory: str = "001") -> list | None:
+    """The Windows time zone mapping for a Windows zone id
+    (rhoella/rhoella#224): the IANA time zone ids for the territory — the
+    territory's entry when present, else the 001 default. None for an
+    unknown Windows zone name."""
+    records = _load_artifact("windows-zones.json")["zones"].get(str(windows_id))
+    if records is None:
+        return None
+    entry = records.get(str(territory))
+    return entry if entry is not None else records["001"]
+
+
+def windows_zones() -> dict:
+    """The whole Windows time zone mapping registry (rhoella/rhoella#224):
+    Windows zone name -> {territory -> [IANA ids]} over the 142 zones."""
+    return _load_artifact("windows-zones.json")["zones"]
+
+
+def windows_zone_name(iana_id: str) -> str | None:
+    """The Windows zone name of an IANA time zone id (rhoella/rhoella#224):
+    the reverse of the mapping — America/New_York -> Eastern Standard
+    Time. None for an unknown IANA id."""
+    iana_id = str(iana_id)
+    for windows_id, records in _load_artifact("windows-zones.json")["zones"].items():
+        for ids in records.values():
+            if iana_id in ids:
+                return windows_id
+    return None
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —
