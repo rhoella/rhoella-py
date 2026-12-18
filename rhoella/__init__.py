@@ -1895,6 +1895,25 @@ def character_fallbacks() -> dict:
     return Cldr.character_fallbacks()
 
 
+def language_matching() -> dict:
+    """The language-matching data record (rhoella/rhoella#233): the whole
+    baked language-matching resource — paradigm_locales, match_variables,
+    match_variable_regions and the 381 language_match rules in table
+    order."""
+    if _native_active():
+        return _json.loads(_native_call(_NATIVE.language_matching))
+    return Cldr.language_matching()
+
+
+def language_match_distance(desired: str, supported: str) -> int:
+    """The language-matching distance (rhoella/rhoella#233): TR35's
+    matching distance (MD) between a desired and a supported locale over
+    the written language-matching table."""
+    if _native_active():
+        return _native_call(_NATIVE.language_match_distance, desired, supported)
+    return Cldr.language_match_distance(desired, supported)
+
+
 def currency_fraction(code: str) -> dict:
     """The currency fraction metadata for a code (rhoella/rhoella#193):
     the resolved record — digits, rounding, cash_digits, cash_rounding —

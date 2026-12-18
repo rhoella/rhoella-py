@@ -207,6 +207,18 @@ fn character_fallbacks() -> PyResult<String> {
 }
 
 #[pyfunction]
+fn language_matching() -> PyResult<String> {
+    rhoella::cldr_data::language_matching()
+        .map(|value| value.to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn language_match_distance(desired: &str, supported: &str) -> PyResult<i64> {
+    rhoella::cldr_data::language_match_distance(desired, supported).map_err(cldr_error)
+}
+
+#[pyfunction]
 fn currency_fraction(code: &str) -> PyResult<String> {
     rhoella::cldr_data::currency_fraction(code)
         .map(|value| value.to_string())
@@ -535,6 +547,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(subdivision_containment, m)?)?;
     m.add_function(wrap_pyfunction!(character_fallback, m)?)?;
     m.add_function(wrap_pyfunction!(character_fallbacks, m)?)?;
+    m.add_function(wrap_pyfunction!(language_matching, m)?)?;
+    m.add_function(wrap_pyfunction!(language_match_distance, m)?)?;
     m.add_function(wrap_pyfunction!(currency_fraction, m)?)?;
     m.add_function(wrap_pyfunction!(calendar_preference, m)?)?;
     m.add_function(wrap_pyfunction!(time_data, m)?)?;
