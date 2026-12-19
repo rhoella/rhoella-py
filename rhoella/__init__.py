@@ -2383,3 +2383,304 @@ from .punctuation import (
     variants as punctuation_variants,
     verify as punctuation_verify,
 )
+
+
+# ---------------------------------------------------------------------------
+# MessageFormat 2 — the v1 core subset (rhoella/rhoella#269).
+#
+# MF2 sits BESIDE the Fluent engine: separate entry points, no change
+# to the Fluent path. The v1 subset covers the issue's scope — a
+# pattern grammar with ``.input`` / ``.local`` declarations,
+# placeholders and a function registry:
+#
+#   * simple messages: a pattern of text, escapes (``\\ \\{ \\| \\}``)
+#     and placeholders;
+#   * expressions: ``{ $var }``, ``{ |quoted literal| }``, ``{ 42 }``,
+#     ``{ $var :function opt=value }`` and the ``ns:name`` function
+#     form;
+#   * complex messages: ``.input {$var}`` / ``.input {$var :fn}`` /
+#     ``.local $x = {expr}`` declarations and the ``{{ pattern }}``
+#     body;
+#   * a function registry mapped to the engine's functions: ``:number``
+#     -> NUMBER (locale-aware), ``:string`` -> identity, ``:spellout``
+#     -> SPELLOUT, ``:ordinal`` -> ORDINAL;
+#   * fallbacks: an unresolved variable renders the placeholder's
+#     canonical form ``{$name}``; an unknown function or a function's
+#     argument error renders the placeholder source unchanged.
+#
+# Out of scope for v1 (see the rhoella gem's docs/messageformat2.md):
+# ``.match`` selection and plural arms, the ``:currency`` / ``:date`` /
+# ``:time`` functions, and bidi isolation.
+# ---------------------------------------------------------------------------
+
+
+class Mf2SyntaxError(Error):
+    """Raised for a malformed MessageFormat 2 message (the v1 syntax)."""
+
+
+class _Mf2Expr:
+    __slots__ = ("kind", "value", "fn", "options", "source")
+
+    def __init__(self, kind, value, fn, options, source):
+        self.kind = kind          # "variable" | "literal"
+        self.value = value
+        self.fn = fn              # function name (or None)
+        self.options = options    # list of (name, (kind, value))
+        self.source = source
+
+
+class _Mf2Parser:
+    _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
+    _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+    _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(?::[A-Za-z_][A-Za-z0-9_-]*)?")
+
+    def __init__(self, source):
+        self.s = source
+        self.pos = 0
+
+    def _match_at(self, pattern):
+        match = pattern.match(self.s, self.pos)
+        if match is None or match.start() != self.pos:
+            return None
+        self.pos = match.end()
+        return match.group(0)
+
+    def _skip_ws(self):
+        while self.pos < len(self.s) and self.s[self.pos] in " \t\n\r":
+            self.pos += 1
+
+    def _declaration_ahead(self):
+        return self.s.startswith(".input", self.pos) or self.s.startswith(".local", self.pos)
+
+    def parse(self):
+        declarations = []
+        save = self.pos
+        self._skip_ws()
+        while self._declaration_ahead():
+            declarations.append(self._parse_declaration())
+            self._skip_ws()
+        if declarations:
+            if not self.s.startswith("{{", self.pos):
+                raise Mf2SyntaxError(
+                    f"mf2: expected {{{{...}}}} after declarations at {self.pos}")
+            self.pos += 2
+            pattern = self._parse_pattern(quoted=True)
+        elif self.s.startswith("{{", self.pos):
+            self.pos += 2
+            pattern = self._parse_pattern(quoted=True)
+        else:
+            # A simple message: its leading whitespace is pattern content.
+            self.pos = save
+            pattern = self._parse_pattern(quoted=False)
+        self._skip_ws()
+        if self.pos < len(self.s):
+            raise Mf2SyntaxError(f"mf2: unexpected trailing input at {self.pos}")
+        return declarations, pattern
+
+    def _parse_ident(self):
+        ident = self._match_at(self._IDENT)
+        if ident is None:
+            raise Mf2SyntaxError(f"mf2: expected an identifier at {self.pos}")
+        return ident
+
+    def _parse_name(self):
+        return self._match_at(self._NAME)
+
+    def _parse_quoted_literal(self):
+        self.pos += 1  # |
+        out = []
+        while self.pos < len(self.s):
+            c = self.s[self.pos]
+            if c == "|":
+                self.pos += 1
+                return "".join(out)
+            if c == "\\":
+                nxt = self.s[self.pos + 1] if self.pos + 1 < len(self.s) else ""
+                if nxt not in ("\\", "{", "|", "}"):
+                    raise Mf2SyntaxError(f"mf2: invalid escape at {self.pos}")
+                out.append(nxt)
+                self.pos += 2
+            else:
+                out.append(c)
+                self.pos += 1
+        raise Mf2SyntaxError("mf2: unterminated quoted literal")
+
+    def _parse_operand(self):
+        c = self.s[self.pos] if self.pos < len(self.s) else ""
+        if c == "$":
+            self.pos += 1
+            return ("variable", self._parse_ident())
+        if c == "|":
+            return ("literal", self._parse_quoted_literal())
+        number = self._match_at(self._NUMBER)
+        if number is None:
+            raise Mf2SyntaxError(f"mf2: expected an operand at {self.pos}")
+        return ("literal", number)
+
+    def _parse_option_value(self):
+        c = self.s[self.pos] if self.pos < len(self.s) else ""
+        if c == "|":
+            return ("literal", self._parse_quoted_literal())
+        if c == "$":
+            self.pos += 1
+            return ("variable", self._parse_ident())
+        number = self._match_at(self._NUMBER)
+        if number is not None:
+            return ("literal", number)
+        ident = self._match_at(self._IDENT)
+        if ident is None:
+            raise Mf2SyntaxError(f"mf2: expected an option value at {self.pos}")
+        return ("literal", ident)
+
+    def _parse_expression(self):
+        start = self.pos
+        self.pos += 1  # {
+        self._skip_ws()
+        kind, value = self._parse_operand()
+        self._skip_ws()
+        fn = None
+        options = []
+        if self.pos < len(self.s) and self.s[self.pos] == ":":
+            self.pos += 1
+            fn = self._parse_name()
+            if fn is None:
+                raise Mf2SyntaxError(f"mf2: expected a function name at {self.pos}")
+            while True:
+                self._skip_ws()
+                if self.pos >= len(self.s) or self.s[self.pos] == "}":
+                    break
+                option = self._parse_ident()
+                self._skip_ws()
+                if self.pos >= len(self.s) or self.s[self.pos] != "=":
+                    raise Mf2SyntaxError(f"mf2: expected = after option {option}")
+                self.pos += 1
+                self._skip_ws()
+                options.append((option, self._parse_option_value()))
+        self._skip_ws()
+        if self.pos >= len(self.s) or self.s[self.pos] != "}":
+            raise Mf2SyntaxError(f"mf2: unclosed expression at {start}")
+        self.pos += 1
+        return _Mf2Expr(kind, value, fn, options, self.s[start:self.pos])
+
+    def _parse_declaration(self):
+        if self.s.startswith(".input", self.pos):
+            self.pos += 6
+            self._skip_ws()
+            if self.pos >= len(self.s) or self.s[self.pos] != "{":
+                raise Mf2SyntaxError("mf2: expected { after .input")
+            expr = self._parse_expression()
+            if expr.kind != "variable":
+                raise Mf2SyntaxError("mf2: .input requires a variable expression")
+            return ("input", expr)
+        self.pos += 6
+        self._skip_ws()
+        if self.pos >= len(self.s) or self.s[self.pos] != "$":
+            raise Mf2SyntaxError("mf2: expected a $variable after .local")
+        self.pos += 1
+        name = self._parse_ident()
+        self._skip_ws()
+        if self.pos >= len(self.s) or self.s[self.pos] != "=":
+            raise Mf2SyntaxError("mf2: expected = after the local variable")
+        self.pos += 1
+        self._skip_ws()
+        if self.pos >= len(self.s) or self.s[self.pos] != "{":
+            raise Mf2SyntaxError("mf2: expected { after =")
+        return ("local", name, self._parse_expression())
+
+    def _parse_pattern(self, quoted):
+        elements = []
+        buf = []
+        while self.pos < len(self.s):
+            c = self.s[self.pos]
+            if c == "\\":
+                nxt = self.s[self.pos + 1] if self.pos + 1 < len(self.s) else ""
+                if nxt not in ("\\", "{", "|", "}"):
+                    raise Mf2SyntaxError(f"mf2: invalid escape at {self.pos}")
+                buf.append(nxt)
+                self.pos += 2
+            elif quoted and self.s.startswith("}}", self.pos):
+                self.pos += 2
+                if buf:
+                    elements.append(("text", "".join(buf)))
+                return elements
+            elif c == "{":
+                if buf:
+                    elements.append(("text", "".join(buf)))
+                    buf = []
+                elements.append(("expr", self._parse_expression()))
+            elif c == "}":
+                raise Mf2SyntaxError(f"mf2: unexpected }} at {self.pos}")
+            else:
+                buf.append(c)
+                self.pos += 1
+        if quoted:
+            raise Mf2SyntaxError("mf2: unclosed {{...}} pattern")
+        if buf:
+            elements.append(("text", "".join(buf)))
+        return elements
+
+
+def _mf2_apply(expr, value, env, locale, registry):
+    if expr.fn is None:
+        return value
+    fn = registry.get(expr.fn)
+    if fn is None:
+        return expr.source
+    named = {}
+    for name, (kind, option) in expr.options:
+        named[name] = (env.get(option) or "") if kind == "variable" else option
+    named["locale"] = locale
+    try:
+        return fn(value, **named)
+    except Error:
+        return expr.source
+
+
+def _mf2_evaluate(expr, env, locale, registry):
+    if expr.kind == "variable":
+        raw = env.get(expr.value)
+        if raw is None:
+            return None
+    else:
+        raw = expr.value
+    return _mf2_apply(expr, raw, env, locale, registry)
+
+
+def mf2_format(source: str, params: dict | None = None, locale: str = "en-US",
+               functions: dict | None = None) -> str:
+    """Format a MessageFormat 2 message (the v1 core subset):
+    patterns, placeholders, ``.input`` / ``.local`` declarations and the
+    mapped function registry (``:number`` -> NUMBER, ``:string``,
+    ``:spellout`` -> SPELLOUT, ``:ordinal`` -> ORDINAL). Raises
+    Mf2SyntaxError on a malformed message."""
+    declarations, pattern = _Mf2Parser(source).parse()
+    registry = functions if functions is not None else {
+        "string": lambda value, **_options: value,
+        "number": number_function,
+        "spellout": spellout_function,
+        "ordinal": ordinal_function,
+    }
+    env = {str(k): str(v) for k, v in (params or {}).items()}
+    for declaration in declarations:
+        if declaration[0] == "input":
+            expr = declaration[1]
+            raw = env.get(expr.value)
+            if raw is not None:
+                env[expr.value] = _mf2_apply(expr, raw, env, locale, registry)
+        else:
+            _, name, expr = declaration
+            env[name] = _mf2_evaluate(expr, env, locale, registry)
+    out = []
+    for element in pattern:
+        if element[0] == "text":
+            out.append(element[1])
+        else:
+            expr = element[1]
+            value = _mf2_evaluate(expr, env, locale, registry)
+            if value is not None:
+                out.append(value)
+            elif expr.kind == "variable":
+                out.append("{$" + expr.value + "}")
+            else:
+                out.append(expr.source)
+    return "".join(out)
