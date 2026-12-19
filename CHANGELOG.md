@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.54](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.54) — 2026-12-19
+
+Differential fuzzing (rhoella/rhoella#264): `test_fuzz_corpus.py` (the reference-generated corpus: construction errors, has_message answers, format results) and `test_cldr_sweep.py` (31 locale surfaces × 96 baked locales). Fixes found by the fuzzer: an empty string literal beside text (`m = a { "" }`) crashed the parser (`IndexError` in `_merge_adjacent_text`); and the construction-error list now records every junk line separately (the reference's shape) rather than coalescing a consecutive junk run into one record.
+
 ## [v0.3.53](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.53) — 2026-12-19
 
 The rgScope supplemental (rhoella/rhoella#261): `rg_scope()` returns the 16 ordered rgPath XPath declarations from the CLDR repository's supplemental rgScope.xml (an XML-only supplemental, not projected into cldr-json). Fixture to rhoella-cldr v0.2.41; the PyO3 binding to rhoella 0.3.54; the rg-scope oracle pins the surface.

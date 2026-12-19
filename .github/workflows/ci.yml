@@ -88,3 +88,5 @@ jobs:
       - run: python3 test_collation.py
       - run: python3 test_native_cldr.py
       - run: python3 test_native_bundle.py
+      - run: python3 test_fuzz_corpus.py
+      - run: python3 test_cldr_sweep.py
