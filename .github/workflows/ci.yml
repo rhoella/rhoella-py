@@ -90,3 +90,4 @@ jobs:
       - run: python3 test_native_bundle.py
       - run: python3 test_fuzz_corpus.py
       - run: python3 test_cldr_sweep.py
+      - run: python3 test_mf2.py
