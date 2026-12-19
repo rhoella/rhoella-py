@@ -100,6 +100,61 @@ fn measurement_data(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn locale_layout(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::locale_layout(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn context_transforms(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::context_transforms(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn context_transform(locale: &str, usage: &str, context: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::context_transform(locale, usage, context).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn character_labels(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::character_labels(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn character_label(locale: &str, key: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::character_label(locale, key).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn character_label_pattern(locale: &str, key: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::character_label_pattern(locale, key).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn typographic_names(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::typographic_names(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn typographic_name(locale: &str, code: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::typographic_name(locale, code).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn exemplar_characters(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::exemplar_characters(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn canonical_locale(locale: &str) -> PyResult<String> {
     rhoella::cldr_data::canonical_locale(locale).map_err(cldr_error)
 }
@@ -678,6 +733,15 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plural_range, m)?)?;
     m.add_function(wrap_pyfunction!(week_data, m)?)?;
     m.add_function(wrap_pyfunction!(measurement_data, m)?)?;
+    m.add_function(wrap_pyfunction!(locale_layout, m)?)?;
+    m.add_function(wrap_pyfunction!(context_transforms, m)?)?;
+    m.add_function(wrap_pyfunction!(context_transform, m)?)?;
+    m.add_function(wrap_pyfunction!(character_labels, m)?)?;
+    m.add_function(wrap_pyfunction!(character_label, m)?)?;
+    m.add_function(wrap_pyfunction!(character_label_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(typographic_names, m)?)?;
+    m.add_function(wrap_pyfunction!(typographic_name, m)?)?;
+    m.add_function(wrap_pyfunction!(exemplar_characters, m)?)?;
     m.add_function(wrap_pyfunction!(canonical_locale, m)?)?;
     m.add_function(wrap_pyfunction!(numbering_system, m)?)?;
     m.add_function(wrap_pyfunction!(numbering_systems, m)?)?;

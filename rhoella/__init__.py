@@ -1749,6 +1749,81 @@ def measurement_data(locale: str = "en-US") -> dict | None:
     return Cldr.measurement_data(locale)
 
 
+def locale_layout(locale: str = "en-US") -> dict | None:
+    """The locale layout facts (rhoella/rhoella#259): character_order
+    (left-to-right / right-to-left) and line_order (top-to-bottom),
+    through the locale ladder. None for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.locale_layout, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.locale_layout(locale)
+
+
+def context_transforms(locale: str = "en-US") -> dict | None:
+    """The context transforms for a locale (rhoella/rhoella#256): the
+    usage -> context -> transform map. The locales whose ladder declares
+    none take {}; None for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.context_transforms, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.context_transforms(locale)
+
+
+def context_transform(locale: str, usage: str, context: str) -> str | None:
+    """One context transform (rhoella/rhoella#256). None when unlisted."""
+    if _native_active():
+        return _native_call(_NATIVE.context_transform, locale, usage, context)
+    return Cldr.context_transform(locale, usage, context)
+
+
+def character_labels(locale: str = "en-US") -> dict | None:
+    """The character labels for a locale (rhoella/rhoella#257): the
+    {"labels", "patterns"} record. None for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.character_labels, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.character_labels(locale)
+
+
+def character_label(locale: str, key: str) -> str | None:
+    """One character label (rhoella/rhoella#257); None unknown key."""
+    if _native_active():
+        return _native_call(_NATIVE.character_label, locale, key)
+    return Cldr.character_label(locale, key)
+
+
+def character_label_pattern(locale: str, key: str) -> str | None:
+    """One character-label pattern (rhoella/rhoella#257); None unknown."""
+    if _native_active():
+        return _native_call(_NATIVE.character_label_pattern, locale, key)
+    return Cldr.character_label_pattern(locale, key)
+
+
+def typographic_names(locale: str = "en-US") -> dict | None:
+    """The typographic names for a locale (rhoella/rhoella#258): the
+    axis_names / style_names / feature_names record. None unknown."""
+    if _native_active():
+        value = _native_call(_NATIVE.typographic_names, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.typographic_names(locale)
+
+
+def typographic_name(locale: str, code: str) -> str | None:
+    """One typographic name (rhoella/rhoella#258); None unknown code."""
+    if _native_active():
+        return _native_call(_NATIVE.typographic_name, locale, code)
+    return Cldr.typographic_name(locale, code)
+
+
+def exemplar_characters(locale: str = "en-US") -> dict | None:
+    """The exemplar character sets for a locale (rhoella/rhoella#255):
+    the characters record. None for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.exemplar_characters, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.exemplar_characters(locale)
+
+
 def canonical_locale(locale: str = "en-US") -> str:
     """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
     the alias-rule canonicalization (iw -> he, sh -> sr-Latn, en-UK ->
