@@ -155,6 +155,38 @@ fn exemplar_characters(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn compact_decimal_formats(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::compact_decimal_formats(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn compact_decimal_pattern(
+    locale: &str,
+    magnitude: &str,
+    count: &str,
+    style: &str,
+) -> PyResult<Option<String>> {
+    rhoella::cldr_data::compact_decimal_pattern(locale, magnitude, count, style)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn currency_spacing(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::currency_spacing(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn number_symbols_for(locale: &str, numbering_system: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::number_symbols_for(locale, numbering_system)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn canonical_locale(locale: &str) -> PyResult<String> {
     rhoella::cldr_data::canonical_locale(locale).map_err(cldr_error)
 }
@@ -742,6 +774,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(typographic_names, m)?)?;
     m.add_function(wrap_pyfunction!(typographic_name, m)?)?;
     m.add_function(wrap_pyfunction!(exemplar_characters, m)?)?;
+    m.add_function(wrap_pyfunction!(compact_decimal_formats, m)?)?;
+    m.add_function(wrap_pyfunction!(compact_decimal_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(currency_spacing, m)?)?;
+    m.add_function(wrap_pyfunction!(number_symbols_for, m)?)?;
     m.add_function(wrap_pyfunction!(canonical_locale, m)?)?;
     m.add_function(wrap_pyfunction!(numbering_system, m)?)?;
     m.add_function(wrap_pyfunction!(numbering_systems, m)?)?;

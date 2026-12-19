@@ -1824,6 +1824,42 @@ def exemplar_characters(locale: str = "en-US") -> dict | None:
     return Cldr.exemplar_characters(locale)
 
 
+def compact_decimal_formats(locale: str = "en-US") -> dict | None:
+    """The compact decimal patterns for a locale (rhoella/rhoella#254):
+    the short/long magnitude maps. None for a locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.compact_decimal_formats, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.compact_decimal_formats(locale)
+
+
+def compact_decimal_pattern(locale: str, magnitude, count: str = "other",
+                            style: str = "short") -> str | None:
+    """One compact decimal pattern (rhoella/rhoella#254); None unknown."""
+    if _native_active():
+        return _native_call(_NATIVE.compact_decimal_pattern, locale, str(magnitude),
+                            count, style)
+    return Cldr.compact_decimal_pattern(locale, magnitude, count, style)
+
+
+def currency_spacing(locale: str = "en-US") -> dict | None:
+    """The currency spacing rules for a locale (rhoella/rhoella#260): the
+    before_currency / after_currency records. None unknown."""
+    if _native_active():
+        value = _native_call(_NATIVE.currency_spacing, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.currency_spacing(locale)
+
+
+def number_symbols_for(locale: str, numbering_system: str = "latn") -> dict | None:
+    """The per-numbering-system symbol record for a locale
+    (rhoella/rhoella#262). None for an unknown system or locale."""
+    if _native_active():
+        value = _native_call(_NATIVE.number_symbols_for, locale, numbering_system)
+        return _json.loads(value) if value is not None else None
+    return Cldr.number_symbols_for(locale, numbering_system)
+
+
 def canonical_locale(locale: str = "en-US") -> str:
     """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
     the alias-rule canonicalization (iw -> he, sh -> sr-Latn, en-UK ->

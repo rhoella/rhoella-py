@@ -317,6 +317,51 @@ def exemplar_characters(locale: str = "en-US") -> dict | None:
     return table.get(key) if key else None
 
 
+def compact_decimal_formats(locale: str = "en-US") -> dict | None:
+    """The compact decimal patterns for a locale (rhoella/rhoella#254):
+    the short/long magnitude maps — {style: {magnitude: {count: pattern}}}.
+    None for a locale the package lacks."""
+    table = _load_artifact("compact-decimals.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def compact_decimal_pattern(locale: str, magnitude, count: str = "other",
+                            style: str = "short") -> str | None:
+    """One compact decimal pattern (rhoella/rhoella#254): the pattern for
+    a magnitude, a count key (a plural category or CLDR's literal "1"
+    exception) and a style. The count falls back to other; None for an
+    unknown style, magnitude or locale."""
+    formats = compact_decimal_formats(locale)
+    if not formats:
+        return None
+    table = formats.get(style)
+    if not table:
+        return None
+    entry = table.get(str(magnitude))
+    if not entry:
+        return None
+    return entry.get(count) or entry.get("other")
+
+
+def currency_spacing(locale: str = "en-US") -> dict | None:
+    """The currency spacing rules for a locale (rhoella/rhoella#260): the
+    before_currency / after_currency records. None for a locale the
+    package lacks."""
+    table = _load_artifact("currency-spacing.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def number_symbols_for(locale: str, numbering_system: str = "latn") -> dict | None:
+    """The per-numbering-system symbol record for a locale
+    (rhoella/rhoella#262). None for an unknown system or locale."""
+    table = _load_artifact("numbering-system-symbols.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    record = table.get(key) if key else None
+    return record.get(numbering_system) if record else None
+
+
 def canonical_locale(locale: str = "en-US") -> str:
     """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
     the syntax canonicalization, the BCP47 legacy-rule replacement, the

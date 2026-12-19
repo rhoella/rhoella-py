@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.52](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.52) — 2026-12-19
+
+The numbers.json families (rhoella/rhoella#254, #260, #262): `compact_decimal_formats(locale)` returns the short/long compact decimal magnitude maps; `compact_decimal_pattern(locale, magnitude, count="other", style="short")` one pattern (the count falls back to other; `en` 1000 short -> "0K", `fr` 1000 long count "1" -> "mille"; None for an unknown style, magnitude or locale); `currency_spacing(locale)` the before_currency / after_currency rules; `number_symbols_for(locale, numbering_system="latn")` the per-numbering-system symbol record (`ar`/`arab`, `hi`/`deva`, `zh`/`hanidec`, ...). Fixture to rhoella-cldr v0.2.40; the PyO3 binding to rhoella 0.3.53; the 738-case numbers-families oracle pins the surface.
+
 ## [v0.3.51](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.51) — 2026-12-19
 
 The cldr-misc families (rhoella/rhoella#255-#259): `locale_layout(locale)` returns the locale's text-direction facts (`character_order` left-to-right / right-to-left, `line_order` top-to-bottom) through the subtag ladder; `context_transforms(locale)` / `context_transform(locale, usage, context)` the usage -> context -> transform maps (`fr` languages/ui_list_or_menu -> "titlecase-firstword"; the data-less locales take `{}`); `character_labels(locale)` / `character_label(locale, key)` / `character_label_pattern(locale, key)` the character-label maps (`digits` -> "digit", `strokes_count_one` -> "{0} stroke"); `typographic_names(locale)` / `typographic_name(locale, code)` the axis/style/feature names (`ital` -> italic, `ital-subtype-1` -> cursive, `de` -> "Kursivstellung"); `exemplar_characters(locale)` the characters record. Fixture to rhoella-cldr v0.2.39; the PyO3 binding to rhoella 0.3.52; the 3,681-case cldr-misc oracle pins the surface.
