@@ -421,6 +421,11 @@ def _merge_adjacent_text(elements):
 
     for element in elements:
         if element[0] == "text":
+            # A zero-length element contributes no units and no span —
+            # its span arithmetic has no index (rhoella/rhoella#264: an
+            # empty string literal `{ "" }` beside text).
+            if not element[1]:
+                continue
             if units is None:
                 units = []
                 spans = []
@@ -428,6 +433,8 @@ def _merge_adjacent_text(elements):
             units.extend(ord(c) for c in element[1])
             spans.append([start, len(units) - start, False])
         elif element[0] == "units":
+            if not element[1]:
+                continue
             if units is None:
                 units = []
                 spans = []
@@ -871,8 +878,12 @@ def parse_with_junk(source: str) -> ParseResult:
         if junk_run is not None:
             source = "\n".join(junk_run)
             junk.append(JunkEntry(id=None, source=source))
-            errors.append(
-                BundleError("Parser", f"junk line {_inspect(source)}"))
+            # The construction-error list records every junk line
+            # separately, as the reference does (rhoella/rhoella#264 —
+            # the fuzz corpus pins it).
+            for line in junk_run:
+                errors.append(
+                    BundleError("Parser", f"junk line {_inspect(line)}"))
             junk_run = None
 
     def close():
