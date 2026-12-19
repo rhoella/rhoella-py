@@ -236,6 +236,87 @@ def measurement_data(locale: str = "en-US") -> dict | None:
     return table.get(key) if key else None
 
 
+def locale_layout(locale: str = "en-US") -> dict | None:
+    """The locale layout facts (rhoella/rhoella#259): character_order
+    (left-to-right / right-to-left) and line_order (top-to-bottom),
+    through the locale ladder. None for a locale the package lacks."""
+    table = _load_artifact("layout.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def context_transforms(locale: str = "en-US") -> dict | None:
+    """The context transforms for a locale (rhoella/rhoella#256): the
+    usage -> context -> transform map. The locales whose ladder declares
+    none take {}; None for a locale the package lacks."""
+    table = _load_artifact("context-transforms.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def context_transform(locale: str, usage: str, context: str) -> str | None:
+    """One context transform (rhoella/rhoella#256): the transform for a
+    usage in a context ("stand_alone" / "ui_list_or_menu"). None when
+    the locale, usage or context has no entry."""
+    transforms = context_transforms(locale)
+    if not transforms:
+        return None
+    return transforms.get(usage, {}).get(context)
+
+
+def character_labels(locale: str = "en-US") -> dict | None:
+    """The character labels for a locale (rhoella/rhoella#257): the
+    {"labels", "patterns"} record. None for a locale the package lacks."""
+    table = _load_artifact("character-labels.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def character_label(locale: str, key: str) -> str | None:
+    """One character label (rhoella/rhoella#257); None unknown key."""
+    labels = character_labels(locale)
+    if not labels:
+        return None
+    return labels.get("labels", {}).get(key)
+
+
+def character_label_pattern(locale: str, key: str) -> str | None:
+    """One character-label pattern (rhoella/rhoella#257); None unknown."""
+    labels = character_labels(locale)
+    if not labels:
+        return None
+    return labels.get("patterns", {}).get(key)
+
+
+def typographic_names(locale: str = "en-US") -> dict | None:
+    """The typographic names for a locale (rhoella/rhoella#258): the
+    axis_names / style_names / feature_names record. None unknown."""
+    table = _load_artifact("typographic-names.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def typographic_name(locale: str, code: str) -> str | None:
+    """One typographic name (rhoella/rhoella#258): an axis, style or
+    feature code. None for an unknown code or locale."""
+    names = typographic_names(locale)
+    if not names:
+        return None
+    for section in ("axis_names", "style_names", "feature_names"):
+        value = names.get(section, {}).get(code)
+        if value is not None:
+            return value
+    return None
+
+
+def exemplar_characters(locale: str = "en-US") -> dict | None:
+    """The exemplar character sets for a locale (rhoella/rhoella#255):
+    the characters record. None for a locale the package lacks."""
+    table = _load_artifact("exemplar-characters.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
 def canonical_locale(locale: str = "en-US") -> str:
     """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
     the syntax canonicalization, the BCP47 legacy-rule replacement, the
