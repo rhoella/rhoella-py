@@ -1860,6 +1860,15 @@ def number_symbols_for(locale: str, numbering_system: str = "latn") -> dict | No
     return Cldr.number_symbols_for(locale, numbering_system)
 
 
+def rg_scope() -> list:
+    """The CLDR regional-grouping scope table (rhoella/rhoella#261): the
+    ordered rgPath declarations."""
+    if _native_active():
+        value = _native_call(_NATIVE.rg_scope)
+        return _json.loads(value) if value is not None else []
+    return Cldr.rg_scope()
+
+
 def canonical_locale(locale: str = "en-US") -> str:
     """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
     the alias-rule canonicalization (iw -> he, sh -> sr-Latn, en-UK ->
