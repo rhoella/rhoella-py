@@ -362,6 +362,13 @@ def number_symbols_for(locale: str, numbering_system: str = "latn") -> dict | No
     return record.get(numbering_system) if record else None
 
 
+def rg_scope() -> list:
+    """The CLDR regional-grouping scope table (rhoella/rhoella#261): the
+    ordered rgPath declarations from the CLDR supplemental rgScope.xml
+    (an XML-only supplemental, not projected into cldr-json)."""
+    return _load_artifact("rg-scope.json")["paths"]
+
+
 def canonical_locale(locale: str = "en-US") -> str:
     """The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
     the syntax canonicalization, the BCP47 legacy-rule replacement, the

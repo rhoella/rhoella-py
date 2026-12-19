@@ -187,6 +187,13 @@ fn number_symbols_for(locale: &str, numbering_system: &str) -> PyResult<Option<S
 }
 
 #[pyfunction]
+fn rg_scope() -> PyResult<String> {
+    rhoella::cldr_data::rg_scope()
+        .map(|value| value.to_string())
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn canonical_locale(locale: &str) -> PyResult<String> {
     rhoella::cldr_data::canonical_locale(locale).map_err(cldr_error)
 }
@@ -778,6 +785,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compact_decimal_pattern, m)?)?;
     m.add_function(wrap_pyfunction!(currency_spacing, m)?)?;
     m.add_function(wrap_pyfunction!(number_symbols_for, m)?)?;
+    m.add_function(wrap_pyfunction!(rg_scope, m)?)?;
     m.add_function(wrap_pyfunction!(canonical_locale, m)?)?;
     m.add_function(wrap_pyfunction!(numbering_system, m)?)?;
     m.add_function(wrap_pyfunction!(numbering_systems, m)?)?;
