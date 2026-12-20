@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.56](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.56) — 2026-12-20
+
+Runtime collation options and collation search (rhoella/rhoella#270): `collation_sort_key(input, locale=None, options=None)` / `collation_compare(a, b, locale=None, options=None)` accept the runtime options — a dict of `strength`, `case_first`, `case_level`, `numeric`, `ignore_punctuation` (serialized to the rhoella 0.3.59 core) — and `collation_search(haystack, needle, locale=None, options=None)` returns the first match as `(start, end)` code-point offsets or None. `test_collation_options.py` replays the ICU-gated oracle (fixtures/collation-options-oracle.json: 12 option sets x 1,540 pairs + 16 search vectors); the PyO3 binding pins rhoella 0.3.59.
+
 ## [v0.3.55](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.55) — 2026-12-19
 
 MessageFormat 2 — the v1 core subset (rhoella/rhoella#269): `mf2_format(source, params=None, locale="en-US")` and `Mf2SyntaxError` — patterns, escapes, placeholders, `.input`/`.local` declarations, the mapped `:number`/`:string`/`:spellout`/`:ordinal` registry and the fallbacks. `test_mf2.py` replays the 67-case oracle (`fixtures/mf2-oracle.json`).
