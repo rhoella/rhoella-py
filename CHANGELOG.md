@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.57](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.57) — 2026-12-20
+
+The concrete syntax tree and the incremental parser (rhoella/rhoella#271): `cst_parse(source)` is a lossless, span-carrying CST (contiguous entries: comment/blank trivia, message nodes with id/id_span/attributes, junk; code-point spans, 1-based line/column), `cst_print` round-trips, `CstStream` (feed/finish) is the incremental parser (chunk boundaries never split a node; the emitted entries equal `cst_parse` of the whole input), and `cst_diagnostics(source)` gives the parser's error records with line/column/span. `test_cst.py` replays the oracle (fixtures/cst-oracle.json: 39 fixtures + 11 chunked stream runs + 4 diagnostics).
+
 ## [v0.3.56](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.56) — 2026-12-20
 
 Runtime collation options and collation search (rhoella/rhoella#270): `collation_sort_key(input, locale=None, options=None)` / `collation_compare(a, b, locale=None, options=None)` accept the runtime options — a dict of `strength`, `case_first`, `case_level`, `numeric`, `ignore_punctuation` (serialized to the rhoella 0.3.59 core) — and `collation_search(haystack, needle, locale=None, options=None)` returns the first match as `(start, end)` code-point offsets or None. `test_collation_options.py` replays the ICU-gated oracle (fixtures/collation-options-oracle.json: 12 option sets x 1,540 pairs + 16 search vectors); the PyO3 binding pins rhoella 0.3.59.
