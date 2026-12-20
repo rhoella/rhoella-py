@@ -29,6 +29,66 @@ fn collation_compare(a: &str, b: &str, locale: Option<&str>) -> PyResult<i8> {
         })
 }
 
+fn parse_collation_options(options: Option<&str>) -> PyResult<rhoella::CollationOptions> {
+    match options {
+        None => Ok(rhoella::CollationOptions::default()),
+        Some(json) => rhoella::CollationOptions::from_json_str(json)
+            .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>),
+    }
+}
+
+/// The UCA sort key bytes under the runtime collation options
+/// (rhoella/rhoella#270): `options` is the JSON options object
+/// ({strength, case_first, case_level, numeric, ignore_punctuation}).
+#[pyfunction]
+fn collation_sort_key_with(
+    input: &str,
+    locale: Option<&str>,
+    options: Option<&str>,
+) -> PyResult<Vec<u8>> {
+    let opts = parse_collation_options(options)?;
+    rhoella::cldr_data::collation_sort_key_with(input, locale, &opts).map_err(|e| {
+        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
+    })
+}
+
+/// Byte-level collation under the runtime collation options.
+#[pyfunction]
+fn collation_compare_with(
+    a: &str,
+    b: &str,
+    locale: Option<&str>,
+    options: Option<&str>,
+) -> PyResult<i8> {
+    use std::cmp::Ordering;
+    let opts = parse_collation_options(options)?;
+    rhoella::cldr_data::collation_compare_with(a, b, locale, &opts)
+        .map(|order| match order {
+            Ordering::Less => -1,
+            Ordering::Equal => 0,
+            Ordering::Greater => 1,
+        })
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
+        })
+}
+
+/// Collation-based substring search: [start, end] code-point offsets or None.
+#[pyfunction]
+fn collation_search(
+    haystack: &str,
+    needle: &str,
+    locale: Option<&str>,
+    options: Option<&str>,
+) -> PyResult<Option<Vec<u32>>> {
+    let opts = parse_collation_options(options)?;
+    rhoella::cldr_data::collation_search(haystack, needle, locale, &opts)
+        .map(|found| found.map(|(start, end)| vec![start as u32, end as u32]))
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
+        })
+}
+
 /// Point the core's CLDR loader at a sealed package directory.
 #[pyfunction]
 fn set_cldr_data_dir(path: &str) {
@@ -763,6 +823,9 @@ fn ordinal(number: i64, locale: &str, ruleset: &str) -> PyResult<String> {
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(collation_sort_key, m)?)?;
     m.add_function(wrap_pyfunction!(collation_compare, m)?)?;
+    m.add_function(wrap_pyfunction!(collation_sort_key_with, m)?)?;
+    m.add_function(wrap_pyfunction!(collation_compare_with, m)?)?;
+    m.add_function(wrap_pyfunction!(collation_search, m)?)?;
     m.add_function(wrap_pyfunction!(set_cldr_data_dir, m)?)?;
     m.add_function(wrap_pyfunction!(cldr_release, m)?)?;
     m.add_function(wrap_pyfunction!(cldr_locales, m)?)?;
