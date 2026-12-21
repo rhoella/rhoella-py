@@ -16,5 +16,11 @@ classifiers = [
   "Topic :: Software Development :: Internationalization",
 ]
 
+[project.urls]
+Homepage = "https://www.rhoella.org"
+Repository = "https://github.com/rhoella/rhoella-py"
+Changelog = "https://github.com/rhoella/rhoella-py/blob/main/CHANGELOG.md"
+Issues = "https://github.com/rhoella/rhoella-py/issues"
+
 [tool.hatch.build.targets.wheel]
 packages = ["rhoella"]
