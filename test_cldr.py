@@ -185,7 +185,7 @@ checks += 4
 corrupt_dir = Path(tempfile.mkdtemp(prefix="rhoella-cldr-"))
 shutil.copytree(FIXTURES, corrupt_dir, dirs_exist_ok=True)
 victim = corrupt_dir / "calendars" / "en.json"
-victim.write_text(victim.read_text(encoding="utf-8").replace("January", "JanuarX"))
+victim.write_text(victim.read_text(encoding="utf-8").replace("January", "JanuarX"), encoding="utf-8")
 try:
     load_cldr_data(corrupt_dir)
     raise AssertionError("expected CldrError")

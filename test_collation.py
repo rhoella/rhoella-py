@@ -13,7 +13,7 @@ from rhoella import collation_sort_key, set_cldr_data_dir
 ROOT = Path(__file__).resolve().parent
 set_cldr_data_dir(str(ROOT / "fixtures" / "cldr"))
 
-goldens = json.loads((ROOT / "fixtures" / "collation-goldens.json").read_text())
+goldens = json.loads((ROOT / "fixtures" / "collation-goldens.json").read_text(encoding="utf-8"))
 
 checked = 0
 for locale, cases in goldens:
