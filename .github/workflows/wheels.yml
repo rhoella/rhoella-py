@@ -29,6 +29,7 @@ on:
         default: ""
   pull_request:
     paths:
+      - ".gitattributes"
       - "pyproject.toml"
       - "rust/Cargo.toml"
       - "rust/Cargo.lock"

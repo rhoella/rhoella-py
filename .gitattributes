@@ -1,0 +1,4 @@
+# The sealed CLDR fixtures and punctuation profiles are sha256-checked over
+# their raw file bytes by the native core; a CRLF checkout (the Windows
+# default) would break the seal. Keep every text file LF on all platforms.
+* text=auto eol=lf
