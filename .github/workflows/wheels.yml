@@ -119,6 +119,7 @@ jobs:
           - { name: macos-arm64, runner: macos-15, artifact: wheels-macos-universal, arch: host }
           - { name: macos-x86_64, runner: macos-15-intel, artifact: wheels-macos-universal, arch: host }
           - { name: windows-x64, runner: windows-2022, artifact: wheels-win-amd64, arch: x64 }
+          - { name: windows-x86, runner: windows-2022, artifact: wheels-win-x86, arch: x86 }
           - { name: windows-arm64, runner: windows-11-arm, artifact: wheels-win-arm64, arch: arm64 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -195,3 +196,54 @@ jobs:
             python3 test_punctuation.py &&
             python3 test_units.py
           '
+
+  # -- smoke tests: the non-native Linux legs under QEMU (emulated) -------
+  smoke-qemu:
+    name: Smoke (${{ matrix.name }})
+    needs: [build]
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: manylinux-i686, artifact: wheels-manylinux-i686, platform: linux/386 }
+          - { name: manylinux-armv7l, artifact: wheels-manylinux-armv7l, platform: linux/arm/v7 }
+          - { name: manylinux-ppc64le, artifact: wheels-manylinux-ppc64le, platform: linux/ppc64le }
+          - { name: manylinux-s390x, artifact: wheels-manylinux-s390x, platform: linux/s390x }
+          - { name: musllinux-i686, artifact: wheels-musllinux-i686, platform: linux/386, musl: 1 }
+          - { name: musllinux-armv7l, artifact: wheels-musllinux-armv7l, platform: linux/arm/v7, musl: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: all
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+      - name: Install the wheel and replay the test subset
+        run: |
+          if [ "${{ matrix.musl }}" = "1" ]; then
+            image=alpine:3.20
+            install='apk add -q python3 py3-pip py3-yaml'
+          else
+            image=debian:bookworm-slim
+            install='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-pip python3-yaml'
+          fi
+          docker run --rm --platform "${{ matrix.platform }}" -v "$GITHUB_WORKSPACE":/io -w /io "$image" sh -c "
+            $install > /dev/null &&
+            PIP_BREAK_SYSTEM_PACKAGES=1 python3 -m pip install -q dist/*.whl &&
+            mv rhoella rhoella.src &&
+            python3 test_parity.py &&
+            python3 test_api.py &&
+            python3 test_cldr.py &&
+            python3 test_behavior.py &&
+            python3 test_native_bundle.py &&
+            python3 test_native_cldr.py &&
+            python3 test_collation.py &&
+            python3 test_collation_options.py &&
+            python3 test_mf2.py &&
+            python3 test_cst.py &&
+            python3 test_punctuation.py &&
+            python3 test_units.py
+          "
