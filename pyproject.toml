@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["maturin>=1,<2"]
+build-backend = "maturin"
 
 [project]
 name = "rhoella"
-version = "0.3.57"
+version = "0.3.58"
 description = "Rhoella — the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core)"
 readme = "README.md"
 license = {text = "BSD-2-Clause"}
@@ -22,5 +22,13 @@ Repository = "https://github.com/rhoella/rhoella-py"
 Changelog = "https://github.com/rhoella/rhoella-py/blob/main/CHANGELOG.md"
 Issues = "https://github.com/rhoella/rhoella-py/issues"
 
-[tool.hatch.build.targets.wheel]
-packages = ["rhoella"]
+# One build for the whole distribution: the pure Python package `rhoella/`
+# next to this file plus the abi3 PyO3 extension compiled from rust/.
+# maturin collects the Python package from THIS file's directory, so the
+# maturin config must live at the project root — a pyproject inside rust/
+# with python-source = ".." builds a wheel without the .py files.
+[tool.maturin]
+module-name = "rhoella._native"
+manifest-path = "rust/Cargo.toml"
+python-source = "."
+features = ["pyo3/extension-module"]

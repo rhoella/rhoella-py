@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.58](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.58) — 2026-12-22
+
+Prebuilt wheels for the platform matrix (the semalume shape): PyPI now serves `rhoella` wheels carrying the abi3 PyO3 extension (`rhoella._native`, CPython >= 3.10) for macOS universal2, manylinux2014 (x86_64, aarch64, armv7l, i686, ppc64le, s390x), musllinux_1_2 (x86_64, aarch64, armv7l, i686) and Windows (win32, win_amd64, win_arm64) — 14 platform wheels built with maturin in `wheels.yml`, beside the source distribution, from the single root `pyproject.toml` (the maturin build: the pure-Python package `rhoella/` plus the compiled extension, `module-name = "rhoella._native"`, `abi3-py310`). Each wheel installs with no Rust toolchain and is smoke-tested on its own platform against the installed wheel (native runners + Alpine for the musl wheels).
+
 ## [v0.3.57](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.57) — 2026-12-20
 
 The concrete syntax tree and the incremental parser (rhoella/rhoella#271): `cst_parse(source)` is a lossless, span-carrying CST (contiguous entries: comment/blank trivia, message nodes with id/id_span/attributes, junk; code-point spans, 1-based line/column), `cst_print` round-trips, `CstStream` (feed/finish) is the incremental parser (chunk boundaries never split a node; the emitted entries equal `cst_parse` of the whole input), and `cst_diagnostics(source)` gives the parser's error records with line/column/span. `test_cst.py` replays the oracle (fixtures/cst-oracle.json: 39 fixtures + 11 chunked stream runs + 4 diagnostics).
