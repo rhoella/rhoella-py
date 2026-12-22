@@ -227,7 +227,7 @@ jobs:
             image=alpine:3.20
             install='apk add -q python3 py3-pip py3-yaml'
           else
-            image=debian:bookworm-slim
+            image=debian:trixie-slim
             install='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-pip python3-yaml'
           fi
           docker run --rm --platform "${{ matrix.platform }}" -v "$GITHUB_WORKSPACE":/io -w /io "$image" sh -c "
