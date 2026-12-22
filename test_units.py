@@ -17,7 +17,7 @@ from rhoella import set_cldr_data
 ROOT = Path(__file__).resolve().parent
 set_cldr_data(lambda path: (ROOT / "fixtures" / "cldr" / path).read_text(encoding="utf-8"))
 
-oracle = json.loads((ROOT / "fixtures" / "cldr" / "units-oracle.json").read_text())
+oracle = json.loads((ROOT / "fixtures" / "cldr" / "units-oracle.json").read_text(encoding="utf-8"))
 
 checked = 0
 for case in oracle["cases"]:

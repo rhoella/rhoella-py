@@ -1,13 +1,5 @@
-[build-system]
-requires = ["maturin>=1,<2"]
-build-backend = "maturin"
-
-[project]
-name = "rhoella-native"
-version = "0.1.0"
-requires-python = ">=3.10"
-
-[tool.maturin]
-module-name = "rhoella._native"
-python-source = ".."
-features = ["pyo3/extension-module"]
+# The maturin build config lives in the repository-root pyproject.toml
+# (maturin collects the Python package from ITS file's directory, so a
+# config here with python-source = ".." silently builds wheels without
+# the .py files). This file is kept only so an in-tree build hint still
+# points at the right place.
