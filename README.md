@@ -113,3 +113,14 @@ load verifies the artifact seals; a corrupted copy fails loudly with a
 checksum mismatch instead of serving wrong locale data. Rule syntax
 beyond the RBNF evaluator's documented spellout subset raises
 `UnsupportedRuleError` rather than approximated output.
+
+## Context architecture
+
+Module state lives in exactly two layers (owner ruling 2026-12-23):
+**Data** (`rhoella/data.py`) is global read-only content — the attached
+reader, the seals, the parsed artifacts, the verified punctuation
+profiles and the derived locale indexes, shared by identity across
+calls; **Context** (`rhoella/context.py`) is the state compiled FROM the
+data — the RBNF rule-group cache. A source change (`set_cldr_data` /
+`load_cldr_data` / `clear_cldr_data`) resets both layers together. The
+native extension is a separate engine handle, not one of the layers.
