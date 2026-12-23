@@ -24,6 +24,7 @@ from pathlib import Path
 
 from . import cldr as _cldr_pkg
 from ._inspect import inspect as _inspect
+from .data import Data
 
 _DATA_DIR = Path(__file__).resolve().parent / "punctuation_profiles"
 
@@ -62,13 +63,13 @@ class PunctuationError(_cldr_pkg.Error):
     seal, a shape that violates the fixed construct inventory."""
 
 
-_manifest: dict | None = None
-_profiles: dict[str, types.MappingProxyType] = {}
+# The family manifest and the verified profiles are global read-only
+# data: they live in the Data layer (./data.py) and reset with the
+# package (set_cldr_data).
 
 
 def _family_manifest() -> dict:
-    global _manifest
-    if _manifest is None:
+    if Data.punctuation_manifest is None:
         path = _DATA_DIR / "manifest.json"
         try:
             raw = path.read_text(encoding="utf-8")
@@ -76,16 +77,17 @@ def _family_manifest() -> dict:
             raise PunctuationError(
                 f"the punctuation family manifest is missing at {path} — reinstall the package"
             ) from exc
-        _manifest = json.loads(raw)
-        if _manifest.get("schema") != SCHEMA:
+        parsed = json.loads(raw)
+        if parsed.get("schema") != SCHEMA:
             raise PunctuationError(
-                f"the punctuation family manifest carries schema {_manifest.get('schema')!r}, not {_inspect(SCHEMA)}"
+                f"the punctuation family manifest carries schema {parsed.get('schema')!r}, not {_inspect(SCHEMA)}"
             )
-    return _manifest
+        Data.punctuation_manifest = parsed
+    return Data.punctuation_manifest
 
 
 def _load_profile(locale: str) -> types.MappingProxyType:
-    cached = _profiles.get(locale)
+    cached = Data.profiles.get(locale)
     if cached is not None:
         return cached
     entry = _family_manifest().get("profiles", {}).get(locale)
@@ -103,7 +105,7 @@ def _load_profile(locale: str) -> types.MappingProxyType:
     _validate(data, locale)
     _materialize(data)
     frozen = _freeze(data)
-    _profiles[locale] = frozen
+    Data.profiles[locale] = frozen
     return frozen
 
 

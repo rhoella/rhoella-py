@@ -24,6 +24,8 @@ from typing import Any, Callable
 
 from . import Error
 from ._inspect import inspect as _inspect
+from .context import Context
+from .data import Data
 
 LIST_TYPES = {"and": "standard", "or": "or", "unit": "unit"}
 
@@ -62,13 +64,10 @@ class CldrError(Error):
 
 Reader = Callable[[str], str]
 
-_reader: Reader | None = None
-_manifest: dict | None = None
-_artifacts: dict[str, Any] = {}
-_calendar_locales: list[str] | None = None
-_delimiter_locales: list[str] | None = None
-_list_locales: list[str] | None = None
-_rbnf_locales: list[str] | None = None
+# The read-only data (reader, manifest, artifacts, derived locale
+# indexes) lives in the Data layer (./data.py); the state compiled FROM
+# it (the RBNF rule groups) lives in the Context layer
+# (./context.py). Per-call state never lives at module level.
 
 
 def _file_reader(root: str) -> Reader:
@@ -103,8 +102,8 @@ def _resolve_reader() -> Reader:
     """The discovery order: the explicit path (load_cldr_data), the
     RHOELLA_CLDR_DATA environment variable, the installed rhoella-cldr
     package."""
-    if _reader is not None:
-        return _reader
+    if Data.reader is not None:
+        return Data.reader
     env = os.environ.get("RHOELLA_CLDR_DATA")
     if env:
         return _file_reader(env)
@@ -131,15 +130,13 @@ def load_cldr_data(path: str | os.PathLike) -> None:
 
 
 def set_cldr_data(reader: Reader | None) -> None:
-    """Supply (or detach) the raw data source. Resets all caches: the
-    next read re-verifies the seal."""
-    global _reader, _manifest, _calendar_locales, _list_locales, _rbnf_locales
-    _reader = reader
-    _manifest = None
-    _artifacts.clear()
-    _calendar_locales = None
-    _list_locales = None
-    _rbnf_locales = None
+    """Supply (or detach) the raw data source. Resets BOTH layers — the
+    read-only data (the manifest, the artifacts, the locale indexes) and
+    the state compiled from it (the RBNF rule groups): the next read
+    re-verifies the seal."""
+    Data.reset()
+    Context.reset()
+    Data.reader = reader
 
 
 def clear_cldr_data() -> None:
@@ -150,8 +147,8 @@ def clear_cldr_data() -> None:
 
 
 def _load_artifact(path: str) -> Any:
-    if path in _artifacts:
-        return _artifacts[path]
+    if path in Data.artifacts:
+        return Data.artifacts[path]
     read = _resolve_reader()
     entry = manifest()["artifacts"].get(path)
     if entry is None:
@@ -164,15 +161,14 @@ def _load_artifact(path: str) -> Any:
             f"got {actual} — the sealed package was modified; restore it "
             f"from the rhoella-cldr release")
     parsed = json.loads(content)
-    _artifacts[path] = parsed
+    Data.artifacts[path] = parsed
     return parsed
 
 
 def manifest() -> dict:
-    global _manifest
-    if _manifest is None:
-        _manifest = json.loads(_resolve_reader()("manifest.json"))
-    return _manifest
+    if Data.manifest is None:
+        Data.manifest = json.loads(_resolve_reader()("manifest.json"))
+    return Data.manifest
 
 
 def release() -> str:
@@ -1889,31 +1885,19 @@ def delimiters(locale: str) -> dict | None:
 
 
 def calendar_locales() -> list:
-    global _calendar_locales
-    if _calendar_locales is None:
-        _calendar_locales = _artifact_locale_keys("calendars")
-    return _calendar_locales
+    return Data.index("calendars", lambda: _artifact_locale_keys("calendars"))
 
 
 def delimiter_locales() -> list:
-    global _delimiter_locales
-    if _delimiter_locales is None:
-        _delimiter_locales = _artifact_locale_keys("delimiters")
-    return _delimiter_locales
+    return Data.index("delimiters", lambda: _artifact_locale_keys("delimiters"))
 
 
 def list_locales() -> list:
-    global _list_locales
-    if _list_locales is None:
-        _list_locales = [*list_patterns().keys()]
-    return _list_locales
+    return Data.index("list-patterns", lambda: [*list_patterns().keys()])
 
 
 def rbnf_locales() -> list:
-    global _rbnf_locales
-    if _rbnf_locales is None:
-        _rbnf_locales = _artifact_locale_keys("rbnf")
-    return _rbnf_locales
+    return Data.index("rbnf", lambda: _artifact_locale_keys("rbnf"))
 
 
 def _artifact_locale_keys(kind: str) -> list:
@@ -1976,7 +1960,13 @@ def _format_rbnf(number: int, locale: str, ruleset: str,
         raise CldrError(_no_locale_message(locale, "rbnf"))
     path = _roles_and_groups(data, ruleset, role)
     group_name, set_name = path.split("/", 1)
-    group = Group(data[group_name], locale)
+    # Compiled state: the RBNF group cache lives in the Context layer,
+    # never in Data — and dies with the data it was compiled from.
+    key = (locale, group_name)
+    group = Context.groups.get(key)
+    if group is None:
+        group = Group(data[group_name], locale)
+        Context.groups[key] = group
     return group.format_number(number, set_name)
 
 
