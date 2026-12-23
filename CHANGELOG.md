@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.59](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.59) — 2026-12-23
+
+The Context architecture (owner ruling 2026-12-23): the module globals split into two explicit layers — `Data` (`rhoella/data.py`: the attached reader, the seals, the parsed artifacts, the verified punctuation profiles and the derived locale indexes, shared by identity across calls) and `Context` (`rhoella/context.py`: the RBNF rule-group cache compiled FROM the data — previously rebuilt per call, now cached). `set_cldr_data` / `load_cldr_data` / `clear_cldr_data` reset both layers together. `test_context_architecture.py` pins the contract (wired into CI); public API unchanged.
+
 ## [v0.3.58](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.58) — 2026-12-22
 
 Prebuilt wheels for the platform matrix (the semalume shape): PyPI now serves `rhoella` wheels carrying the abi3 PyO3 extension (`rhoella._native`, CPython >= 3.10) for macOS universal2, manylinux2014 (x86_64, aarch64, armv7l, i686, ppc64le, s390x), musllinux_1_2 (x86_64, aarch64, armv7l, i686) and Windows (win32, win_amd64, win_arm64) — 14 platform wheels built with maturin in `wheels.yml`, beside the source distribution, from the single root `pyproject.toml` (the maturin build: the pure-Python package `rhoella/` plus the compiled extension, `module-name = "rhoella._native"`, `abi3-py310`). Each wheel installs with no Rust toolchain and is smoke-tested on its own platform against the installed wheel (native runners + Alpine for the musl wheels).
