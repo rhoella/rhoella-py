@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.60](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.60) — 2026-12-25
+
+The PyO3 core moves from rhoella 0.3.59 to **0.3.63** (`rust/Cargo.lock`; the manifest's caret requirement is unchanged): 0.3.60 adds the in-memory CLDR data source, 0.3.61–0.3.62 move the wasm crate to rhoella-ts and carry the crates.io metadata, and 0.3.63 is the Context architecture — Data and Context as explicit layers behind the one lock, cleared together on a source change. The fleet release audit (rhoella-testsuite `tools/release_audit.rb`) tolerates at most two patch releases of core-lock lag; the lock had been four behind. The binding source is unchanged; the whole test suite (53 files) passes on the rebuilt abi3 module and on the pure-Python engine; no Python API changes.
+
 ## [v0.3.59](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.59) — 2026-12-23
 
 The Context architecture (owner ruling 2026-12-23): the module globals split into two explicit layers — `Data` (`rhoella/data.py`: the attached reader, the seals, the parsed artifacts, the verified punctuation profiles and the derived locale indexes, shared by identity across calls) and `Context` (`rhoella/context.py`: the RBNF rule-group cache compiled FROM the data — previously rebuilt per call, now cached). `set_cldr_data` / `load_cldr_data` / `clear_cldr_data` reset both layers together. `test_context_architecture.py` pins the contract (wired into CI); public API unchanged.
