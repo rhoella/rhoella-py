@@ -5,7 +5,7 @@ name: CI
 # the rhoella/rhoella working copy, the arbiter). The diff gate fails
 # loudly on drift; the parity suite then runs against the vendored copy.
 env:
-  TESTSUITE_REF: "v0.1.17"
+  TESTSUITE_REF: "v0.1.18"
 
 on:
   push:
@@ -92,5 +92,6 @@ jobs:
       - run: python3 test_fuzz_corpus.py
       - run: python3 test_cldr_sweep.py
       - run: python3 test_mf2.py
+      - run: python3 test_mf2_suite.py
       - run: python3 test_collation_options.py
       - run: python3 test_cst.py
