@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.64](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.64) — 2026-12-28
+
+The PyO3 core moves from rhoella 0.3.66 to 0.3.67 — the cold path (borrowing arguments, the linear first format, the allocation fixes) and the NFD tables replacing the `unicode-normalization` dependency (rhoella-rs#103, rhoella-ts#97). The lock drops `unicode-normalization` and `tinyvec`. No Python API change.
+
 ## [v0.3.63](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.63) — 2026-12-27
 
 The official Unicode MessageFormat 2 conformance suite runs in the Python leg (rhoella/rhoella#411): `test_mf2_suite.py` replays `testsuite/mf2/*.json` — the vendored rhoella-testsuite v0.1.18 copy of `unicode-org/message-format-wg` `test/tests` at `f7de92a0593b`, 462 cases — with the suite's own assertions (`exp`, `expParts`, `expErrors` in order) and **462/462 pass** (259 string, 20 parts, 462 error assertions). The suite's test-only functions (`:test:function`, `:test:select`, `:test:format`) are object handlers passed through the existing `functions=` registry (the `resolve(operand, options, ctx)` contract with value hooks) — never in the library. The vendored testsuite moves to v0.1.18. No library change.
