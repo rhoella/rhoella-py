@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.65](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.65) — 2026-12-28
+
+The PyO3 core moves from rhoella 0.3.67 to 0.3.68 — the baked UCA root reader (`collation/root.bin` read by reference through an mmap, JSON fallback; rhoella/rhoella#398); the lock adds `memmap2` (target-gated to non-wasm32). No Python API change.
+
 ## [v0.3.64](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.64) — 2026-12-28
 
 The PyO3 core moves from rhoella 0.3.66 to 0.3.67 — the cold path (borrowing arguments, the linear first format, the allocation fixes) and the NFD tables replacing the `unicode-normalization` dependency (rhoella-rs#103, rhoella-ts#97). The lock drops `unicode-normalization` and `tinyvec`. No Python API change.
