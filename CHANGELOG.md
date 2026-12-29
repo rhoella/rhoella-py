@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.67](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.67) — 2026-12-29
+
+The PyO3 core lock moves from rhoella 0.3.69 to 0.3.70 — the catalog listing API (rhoella/rhoella-rs#117: `Bundle::message_ids` / `Bundle::message_attributes`). No Python API change.
+
 ## [v0.3.66](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.66) — 2026-12-29
 
 The PyO3 core moves from rhoella 0.3.68 to 0.3.69 (rhoella/rhoella-rs#111, #112, #113, #114): tailored collation comparators keep only their weight deltas and share the root comparator's mmap, `verify()` parses-and-drops (no parsed cache), the parser allocation diet, and `tools/bench_refresh.rb`. No Python API change.
