@@ -29,7 +29,7 @@ def test_oracle_cases():
 
 def test_the_laws():
     assert week_data("en") == {
-        "cldr_release": "49.0.0",
+        "cldr_release": "49.1.0",
         "locale": "en",
         "region": "US",
         "first_day": "sun",

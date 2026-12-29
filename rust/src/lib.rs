@@ -160,6 +160,32 @@ fn measurement_data(locale: &str) -> PyResult<Option<String>> {
 }
 
 #[pyfunction]
+fn locale_display_pattern(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::locale_display_pattern(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn subdivision_names(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::subdivision_names(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
+fn subdivision_name(code: &str, locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::subdivision_name(code, locale).map_err(cldr_error)
+}
+
+#[pyfunction]
+fn number_patterns(locale: &str) -> PyResult<Option<String>> {
+    rhoella::cldr_data::number_patterns(locale)
+        .map(json_option)
+        .map_err(cldr_error)
+}
+
+#[pyfunction]
 fn locale_layout(locale: &str) -> PyResult<Option<String>> {
     rhoella::cldr_data::locale_layout(locale)
         .map(json_option)
@@ -835,6 +861,10 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plural_range, m)?)?;
     m.add_function(wrap_pyfunction!(week_data, m)?)?;
     m.add_function(wrap_pyfunction!(measurement_data, m)?)?;
+    m.add_function(wrap_pyfunction!(locale_display_pattern, m)?)?;
+    m.add_function(wrap_pyfunction!(subdivision_names, m)?)?;
+    m.add_function(wrap_pyfunction!(subdivision_name, m)?)?;
+    m.add_function(wrap_pyfunction!(number_patterns, m)?)?;
     m.add_function(wrap_pyfunction!(locale_layout, m)?)?;
     m.add_function(wrap_pyfunction!(context_transforms, m)?)?;
     m.add_function(wrap_pyfunction!(context_transform, m)?)?;
