@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.66](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.66) — 2026-12-29
+
+The PyO3 core moves from rhoella 0.3.68 to 0.3.69 (rhoella/rhoella-rs#111, #112, #113, #114): tailored collation comparators keep only their weight deltas and share the root comparator's mmap, `verify()` parses-and-drops (no parsed cache), the parser allocation diet, and `tools/bench_refresh.rb`. No Python API change.
+
 ## [v0.3.65](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.65) — 2026-12-28
 
 The PyO3 core moves from rhoella 0.3.67 to 0.3.68 — the baked UCA root reader (`collation/root.bin` read by reference through an mmap, JSON fallback; rhoella/rhoella#398); the lock adds `memmap2` (target-gated to non-wasm32). No Python API change.
