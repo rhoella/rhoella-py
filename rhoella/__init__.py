@@ -1624,6 +1624,38 @@ def code_pattern(kind: str, locale: str = "en-US") -> str | None:
     return Cldr.code_pattern(kind, locale)
 
 
+def locale_display_pattern(locale: str = "en-US") -> dict | None:
+    """The locale display pattern (rhoella/rhoella#437): the three CLDR
+    patterns that compose localized display names — locale_pattern
+    ("{0} ({1})"), locale_separator ("{0}, {1}") and
+    locale_key_type_pattern ("{0}: {1}"). None for a locale the package
+    lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.locale_display_pattern, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.locale_display_pattern(locale)
+
+
+def subdivision_names(locale: str = "en-US") -> dict | None:
+    """The subdivision display names (rhoella/rhoella#435): the locale's
+    CLDR cldr-subdivisions-full record — names (code → display name),
+    locale and inherited_from. English carries the full table; the other
+    locales the localized entries they define. None for a locale the
+    package carries none for."""
+    if _native_active():
+        value = _native_call(_NATIVE.subdivision_names, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.subdivision_names(locale)
+
+
+def subdivision_name(code: str, locale: str = "en-US") -> str | None:
+    """One subdivision display name (rhoella/rhoella#435): None for an
+    unknown code or locale."""
+    if _native_active():
+        return _native_call(_NATIVE.subdivision_name, code, locale)
+    return Cldr.subdivision_name(code, locale)
+
+
 def unit_name(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
     """The unit vocabulary (the units-domain model): the unit's display
     name ("kilometers") in a locale and form; None for a locale the
@@ -1715,6 +1747,18 @@ def number_format(locale: str) -> dict | None:
         value = _native_call(_NATIVE.number_format, locale)
         return _json.loads(value) if value is not None else None
     return Cldr.number_format(locale)
+
+
+def number_patterns(locale: str = "en-US") -> dict | None:
+    """The remaining number config for a locale (rhoella/rhoella#436): the
+    scientific format pattern, the rational (fraction) patterns and the
+    misc patterns (approximately / atLeast / atMost / range) — beside the
+    decimal/percent/currency patterns of number_format. None for a
+    locale the package lacks."""
+    if _native_active():
+        value = _native_call(_NATIVE.number_patterns, locale)
+        return _json.loads(value) if value is not None else None
+    return Cldr.number_patterns(locale)
 
 
 def plural_category(number, locale: str = "en-US",

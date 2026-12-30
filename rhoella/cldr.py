@@ -1277,6 +1277,40 @@ def code_pattern(kind: str, locale: str = "en-US") -> str | None:
     return (artifact.get("code_patterns") or {}).get(kind)
 
 
+def locale_display_pattern(locale: str = "en-US") -> dict | None:
+    """The locale display pattern (rhoella/rhoella#437): the three CLDR
+    patterns a host composes localized display names with —
+    locale_pattern ("{0} ({1})"), locale_separator ("{0}, {1}") and
+    locale_key_type_pattern ("{0}: {1}"). None for a locale the package
+    lacks."""
+    keys = _artifact_locale_keys("display-names")
+    key = _resolve(locale, keys)
+    if key is None:
+        return None
+    artifact = _load_artifact(f"display-names/{key}.json")
+    return artifact.get("locale_display_pattern")
+
+
+def subdivision_names(locale: str = "en-US") -> dict | None:
+    """The subdivision display names (rhoella/rhoella#435): the CLDR
+    cldr-subdivisions-full record through the subtag ladder — names
+    (code → display name), locale and inherited_from. English carries the
+    full table; the other locales the localized entries they define.
+    None for a locale the package carries none for."""
+    table = _load_artifact("subdivision-names.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
+
+
+def subdivision_name(code: str, locale: str = "en-US") -> str | None:
+    """One subdivision display name (rhoella/rhoella#435): None for an
+    unknown code or locale."""
+    record = subdivision_names(locale)
+    if record is None:
+        return None
+    return (record.get("names") or {}).get(str(code))
+
+
 # The unit vocabulary (the units-domain model): the localized display
 # names, per-count patterns and compound patterns a renderer needs to
 # localize a measurement — the number itself renders in plurimath
@@ -1782,6 +1816,17 @@ def number_format(locale: str) -> dict | None:
                           "currency": record.get("currency_pattern")}
     config["grouping"] = _grouping_sizes(pattern or "")
     return config
+
+
+def number_patterns(locale: str = "en-US") -> dict | None:
+    """The remaining number config for a locale (rhoella/rhoella#436): the
+    scientific format pattern, the rational (fraction) patterns and the
+    misc patterns (approximately / atLeast / atMost / range) — beside the
+    decimal/percent/currency patterns of number_symbols. None for a
+    locale the package lacks."""
+    table = _load_artifact("number-patterns.json")["locales"]
+    key = _resolve(locale, tuple(table.keys()))
+    return table.get(key) if key else None
 
 
 def list(items, locale: str = "en-US", conj: str = "and",

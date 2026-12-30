@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.68](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.68) — 2026-12-30
+
+CLDR 49.1.0 and three new CLDR surfaces (rhoella/rhoella-cldr#167, rhoella/rhoella#435, #436, #437). The sealed fixture moves to rhoella-cldr 0.2.47 (CLDR 49.1.0; four `date-formats` skeleton weekday patterns fixed in de, de-AT, de-CH, pt). `subdivision_names(locale)` / `subdivision_name(code, locale)` (rhoella#435): the CLDR cldr-subdivisions-full display names through the subtag ladder — the record carries `names` (code → display name: `ad02` → "Canillo", `gbeng` → "England"; the full 5,425-name table on `en`, the localized entries the other locales define, 3 in most), `locale` and `inherited_from`; `None` for a locale the package carries no names for (bo, eo, nb, xh) or an unknown code. `number_patterns(locale)` (rhoella#436): the remaining number config beside `number_symbols` — `scientific_pattern` (`#E0`, `[#E0]`, `#`), the rational patterns (`rational_pattern` `{0}⁄{1}`, `rational_integer_pattern`, `rational_integer_pattern_alt`, `rational_usage`) and `misc_patterns` (`approximately`, `atLeast`, `atMost`, `range`). `locale_display_pattern(locale)` (rhoella#437): `locale_pattern` ("{0} ({1})"), `locale_separator` ("{0}, {1}") and `locale_key_type_pattern` ("{0}: {1}") from the display-names artifact. The PyO3 core lock moves from rhoella 0.3.70 to 0.3.72 (the same surfaces in Rust — the four new `_native` functions are in the routing table — and the baked UCA root falls back to the sealed JSON source on big-endian hosts); the native parity suite and the sweep (34 surfaces × 96 locales) cover them.
+
 ## [v0.3.67](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.67) — 2026-12-29
 
 The PyO3 core lock moves from rhoella 0.3.69 to 0.3.70 — the catalog listing API (rhoella/rhoella-rs#117: `Bundle::message_ids` / `Bundle::message_attributes`). No Python API change.

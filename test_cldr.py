@@ -86,7 +86,7 @@ checks += 5
 # ---------------------------------------------------------------------------
 load_cldr_data(FIXTURES)
 
-assert Cldr.release() == "49.0.0"
+assert Cldr.release() == "49.1.0"
 assert len(Cldr.locales()) == 96
 assert "en" in Cldr.locales() and "zh-Hant" in Cldr.locales()
 assert Cldr.verify() is True
@@ -108,7 +108,7 @@ checks += 9
 # numberFormat (rhoella#35): the config with the grouping read off the
 # pattern — the same shape the Ruby reference serves.
 assert number_format("en") == {
-    "cldr_release": "49.0.0", "locale": "en", "default_numbering_system": "latn",
+    "cldr_release": "49.1.0", "locale": "en", "default_numbering_system": "latn",
     "symbols": {"decimal": ".", "group": ",", "plusSign": "+",
                 "minusSign": "-", "percentSign": "%"},
     "minimum_grouping_digits": 1,

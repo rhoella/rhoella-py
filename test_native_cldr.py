@@ -24,6 +24,8 @@ from rhoella import (calendar_symbols, currency_name, currency_pattern, date_fie
                      relative_time_pattern,
                      currency_symbol, delimiters, display_name, list,
                      load_cldr_data, number_format, ordinal, plural_category,
+                     number_patterns, locale_display_pattern,
+                     subdivision_names, subdivision_name,
                      plural_range, week_data, measurement_data, currency_fraction,
                      canonical_locale,
                      numbering_system, numbering_systems,
@@ -66,6 +68,8 @@ for surface in ("date_field_name", "relative_date", "relative_time_pattern",
                 "unit_compound_pattern", "spellout", "ordinal",
                 "calendar_symbols", "display_name", "number_symbols",
                 "number_format", "plural_category", "list",
+                "number_patterns", "locale_display_pattern",
+                "subdivision_names", "subdivision_name",
                 "unit_sequence", "duration_pattern", "coordinate_unit_name",
                 "coordinate_unit_pattern", "spellout_decimal", "ordinal_decimal",
                 "time_zone_name", "time_zone_exemplar_city", "metazone_name",
@@ -405,4 +409,21 @@ assert currency_name("USD", "no") is None, "currency no ladder"
 for locale in ("en", "de", "fr", "ja"):
     assert json.loads(_native.delimiters(locale)) == delimiters(locale), locale
 assert _native.delimiters("xx") is None, "delimiters no ladder"
+
+# The CLDR 49.1.0 surfaces: subdivision display names, number patterns and
+# the locale display pattern — binding vs host routing.
+for locale in ("en", "fr", "de", "ja", "ru", "ar", "zh", "en-GB", "xx", "bo"):
+    value = _native.subdivision_names(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        subdivision_names(locale), locale
+    for code in ("ad02", "gbeng", "usca", "nope", "gb"):
+        assert _native.subdivision_name(code, locale) == \
+            subdivision_name(code, locale), (code, locale)
+for locale in ("en", "fr", "de", "ja", "ru", "ar", "hi", "en-GB", "xx"):
+    value = _native.number_patterns(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        number_patterns(locale), locale
+    value = _native.locale_display_pattern(locale)
+    assert (json.loads(value) if value is not None else None) == \
+        locale_display_pattern(locale), locale
 print("native CLDR parity OK")
