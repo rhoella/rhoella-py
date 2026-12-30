@@ -7,8 +7,10 @@ the skip semantics (the ruled ``bomb`` divergence plus the upstream
 fixture skip flags, test-level included), the numeric-coercion rule
 (actual == expected rendered as a string), the traversal order, the
 harness function registry and the construction-error check are
-mirrored exactly, so the counts track the reference (172 pass, 7
-skipped at the v0.1.9 snapshot).
+mirrored exactly, so the counts track the reference (175 pass, 4
+skipped at the v0.1.19 snapshot: the ruled ``bomb`` divergence plus
+three documented upstream skips — RUNTIME-CONTRACT.md,
+"Behavior-suite skips").
 
 Fixtures are imported verbatim from projectfluent/fluent-rs @ 0f87afb
 (see behavior/IMPORT.md); the yaml schema carries suites → suites →
@@ -40,6 +42,22 @@ load_cldr_data(ROOT / "fixtures" / "cldr")
 # + TooManyPlaceables error shape (rhoella bounds placeables by
 # raising; the ruling is recorded in RUNTIME-CONTRACT.md).
 SKIPPED_SUITES = ["bomb"]
+
+# Upstream ``skip: true`` flags rhoella overrides (rhoella/rhoella#444):
+# the fixture marks a case where fluent-rs diverges from the canonical
+# expectation; the rhoella engine implements the canonical expectation,
+# so the case runs and must pass. The two suite-level skip flags in
+# patterns.yaml are overridden the same way — the walker reads tests.
+SKIP_OVERRIDES = [
+    "isolating/Isolating interpolations/isolates interpolated message references",
+    "isolating/Isolating interpolations/isolates interpolated date-typed variables",
+    "isolating/Isolating interpolations/isolates complex interpolations",
+]
+
+# The skip gate (rhoella/rhoella#444): the pinned counts from
+# testsuite/upstream/behavior/manifest.json.
+EXPECTED_SKIPPED = 4
+EXPECTED_PASSED = 175
 
 # The runtime-specific functions the fixtures declare in their bundle
 # config (``bundles: [functions: [...]]``), mirroring the Ruby runner's
@@ -94,6 +112,8 @@ def _truthy(value):
 def skip_assert(path, test_skip, assertion):
     if any(name in path for name in SKIPPED_SUITES):
         return True
+    if path in SKIP_OVERRIDES:
+        return False
     return _truthy(test_skip) or _truthy(assertion.get("skip"))
 
 
@@ -139,8 +159,8 @@ def run_behavior():
                     asserts = test.get("asserts") or []
                     # A test-level skip skips the whole test (the Ruby
                     # runner's upstream class — its construction check
-                    # included).
-                    if _truthy(test.get("skip")):
+                    # included), unless the skip is overridden.
+                    if _truthy(test.get("skip")) and test_path not in SKIP_OVERRIDES:
                         skipped += len(asserts)
                         continue
                     test_config = dict(config)
@@ -251,6 +271,18 @@ def run_behavior():
 
     if failures:
         print("\n".join(failures), file=sys.stderr)
+        sys.exit(1)
+    # The skip gate (rhoella/rhoella#444): the pinned counts from
+    # testsuite/upstream/behavior/manifest.json.
+    if skipped != EXPECTED_SKIPPED:
+        print(f"behavior skip gate: {skipped} skipped, expected {EXPECTED_SKIPPED} — "
+              "a new skip needs a ruling in RUNTIME-CONTRACT.md (pin in "
+              "testsuite/upstream/behavior/manifest.json)", file=sys.stderr)
+        sys.exit(1)
+    if passed != EXPECTED_PASSED:
+        print(f"behavior gate: {passed} asserts pass, expected {EXPECTED_PASSED} "
+              "(update the pin with the testsuite manifest when the fixtures change)",
+              file=sys.stderr)
         sys.exit(1)
     print(f"python upstream behavior: {passed} asserts pass, "
           f"{skipped} skipped")
