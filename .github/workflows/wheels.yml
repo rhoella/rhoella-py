@@ -104,12 +104,13 @@ jobs:
 
   # -- free-threaded CPython wheels (rhoella/rhoella-py#106) ---------------
   # The GIL matrix above stays cp310-abi3. Free-threaded interpreters need
-  # their own ABI: 3.13t/3.14t have no free-threaded stable ABI, so PyO3
-  # builds version-specific cp313t/cp314t wheels from the free-threaded
-  # interpreter; 3.15t+ builds the PEP 803 abi3t stable-ABI wheel with the
-  # pyo3/abi3t-py315 feature (one wheel covers every 3.15t+ release). The
-  # extension declares Py_MOD_GIL_NOT_USED (gil_used = false); each wheel
-  # is smoked under its own interpreter, test_freethreaded.py included.
+  # their own ABI (PyO3 0.30 supports free-threaded CPython 3.14+): 3.14t
+  # has no free-threaded stable ABI, so PyO3 builds version-specific cp314t
+  # wheels from the free-threaded interpreter (--no-default-features turns
+  # off the abi3 default); 3.15t+ builds the PEP 803 abi3t stable-ABI
+  # wheel (--features abi3t-py315, one wheel covers every 3.15t+ release).
+  # The extension declares Py_MOD_GIL_NOT_USED (gil_used = false); each
+  # wheel is smoked under its own interpreter, test_freethreaded.py included.
   free-threaded:
     name: Free-threaded ${{ matrix.dist }} wheel
     runs-on: ${{ matrix.runner }}
@@ -121,13 +122,10 @@ jobs:
       matrix:
         include:
           # Linux GNU (manylinux2014 via maturin --zig on the host runner).
-          - { runner: ubuntu-22.04, python: "3.13t", arch: x64, dist: manylinux-x86_64-cp313t, linux: true, abi3t: false }
           - { runner: ubuntu-22.04, python: "3.14t", arch: x64, dist: manylinux-x86_64-cp314t, linux: true, abi3t: false }
           - { runner: ubuntu-22.04, python: "3.15t", arch: x64, dist: manylinux-x86_64-abi3t, linux: true, abi3t: true }
-          - { runner: ubuntu-24.04-arm, python: "3.13t", arch: arm64, dist: manylinux-aarch64-cp313t, linux: true, abi3t: false }
           - { runner: ubuntu-24.04-arm, python: "3.14t", arch: arm64, dist: manylinux-aarch64-cp314t, linux: true, abi3t: false }
           - { runner: ubuntu-24.04-arm, python: "3.15t", arch: arm64, dist: manylinux-aarch64-abi3t, linux: true, abi3t: true }
-          # macOS (free-threaded 3.13 archives are linux-only).
           - { runner: macos-15, python: "3.14t", arch: arm64, dist: macos-arm64-cp314t, abi3t: false }
           - { runner: macos-15, python: "3.15t", arch: arm64, dist: macos-arm64-abi3t, abi3t: true }
           - { runner: macos-15-intel, python: "3.14t", arch: x64, dist: macos-x86_64-cp314t, abi3t: false }

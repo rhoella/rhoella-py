@@ -47,6 +47,43 @@ if (os.cpu_count() or 1) < 2:
     print("skip: needs at least two CPUs to observe the parallel overlap")
     raise SystemExit(0)
 
+
+def spin(n):
+    total = 0
+    for i in range(n):
+        total += i
+    return total
+
+
+# Calibrate whether this machine actually runs two CPU-bound Python threads
+# in parallel (free-threaded CPython without the GIL). A single-core or
+# CPU-quota-limited runner cannot show parallel speedup; the native overlap
+# check is skipped there (the GIL-disabled check above still applies).
+n = 200_000
+while True:
+    t0 = time.perf_counter()
+    spin(n)
+    if time.perf_counter() - t0 >= 0.05:
+        break
+    n *= 2
+t0 = time.perf_counter()
+spin(n)
+spin(n)
+serial_py = time.perf_counter() - t0
+t0 = time.perf_counter()
+spinners = [threading.Thread(target=spin, args=(n,)) for _ in range(2)]
+for thread in spinners:
+    thread.start()
+for thread in spinners:
+    thread.join()
+parallel_py = time.perf_counter() - t0
+if parallel_py > serial_py * 0.85:
+    print(
+        "skip: this runner does not run two CPU-bound Python threads in "
+        f"parallel (serial {serial_py:.3f}s, parallel {parallel_py:.3f}s); "
+        "the GIL-disabled check passed")
+    raise SystemExit(0)
+
 BASE = "Straße ÄÖÜ café naïve résumé 日本語 한국어 "
 work = BASE * 2000
 single = 0.0

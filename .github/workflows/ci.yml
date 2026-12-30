@@ -101,12 +101,13 @@ jobs:
       - run: python3 test_cst.py
 
   # Free-threaded CPython (rhoella/rhoella-py#106): the same suite under a
-  # free-threaded interpreter (3.13t). The extension declares
-  # Py_MOD_GIL_NOT_USED (#[pymodule(gil_used = false)]); test_freethreaded.py
-  # checks the GIL stays disabled after import and that two concurrent
-  # native calls run in parallel.
+  # free-threaded interpreter (3.14t — PyO3 0.30 supports free-threaded
+  # CPython 3.14+). The extension declares Py_MOD_GIL_NOT_USED
+  # (#[pymodule(gil_used = false)]); test_freethreaded.py checks the GIL
+  # stays disabled after import and that two concurrent native calls run
+  # in parallel.
   free-threaded:
-    name: Free-threaded python (3.13t)
+    name: Free-threaded python (3.14t)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -118,7 +119,7 @@ jobs:
         run: diff -r -x .git testsuite ../rhoella-testsuite
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13t"
+          python-version: "3.14t"
       - run: python3 -m pip install pyyaml
       # The pure-Python suite under the free-threaded interpreter.
       - run: python3 test_parity.py
