@@ -140,7 +140,11 @@ def heavy_pair():
 
 pair = min(heavy_pair() for _ in range(3))
 
-assert pair < single * 1.5, (
+# A GIL-held or otherwise serialized native call reads ~2x single on every
+# pair; parallel calls read 1.0-1.2x when the runner is quiet and up to
+# ~1.5x on a contended 3-vCPU macOS runner (observed), so 1.75x separates
+# "parallel, noisy" from "serialized".
+assert pair < single * 1.75, (
     "the two native calls did not run in parallel: best pair "
     f"{pair:.3f}s vs single {single:.3f}s (serial would be ~{single * 2:.3f}s)")
 
