@@ -153,6 +153,7 @@ jobs:
           python test_native_bundle.py
           python test_native_cldr.py
           python test_collation.py
+          python test_gil.py
           python test_collation_options.py
           python test_mf2.py
           python test_cst.py
@@ -190,6 +191,7 @@ jobs:
             python3 test_native_bundle.py &&
             python3 test_native_cldr.py &&
             python3 test_collation.py &&
+            python3 test_gil.py &&
             python3 test_collation_options.py &&
             python3 test_mf2.py &&
             python3 test_cst.py &&
