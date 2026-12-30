@@ -1,14 +1,18 @@
 """Free-threaded CPython (rhoella/rhoella-py#106): the PyO3 extension
 declares Py_MOD_GIL_NOT_USED (``#[pymodule(gil_used = false)]``) and its
-calls run truly in parallel on a free-threaded interpreter (3.13t+).
+calls run truly in parallel on a free-threaded interpreter (3.14t+,
+PyO3 0.30's free-threaded floor).
 
 On a standard GIL build the script prints a skip and exits 0 — the GIL
 release contract is test_gil.py's. On a free-threaded build it checks:
 
 1. importing rhoella._native leaves the GIL disabled
    (``sys._is_gil_enabled()`` is False — verify_gil());
-2. two concurrent heavy native calls finish in parallel: the wall time
-   of the pair is well under the serial sum.
+2. two concurrent heavy native calls finish in parallel: the best wall
+   time of the pair is well under the serial sum (best of several pairs,
+   so a noisy runner does not read as serialized). A runner that cannot
+   run two CPU-bound pure-Python threads in parallel either (single-core
+   or CPU-quota-limited) skips this check.
 
 Run from the repository root:  python3 test_freethreaded.py
 """
@@ -48,6 +52,18 @@ if (os.cpu_count() or 1) < 2:
     raise SystemExit(0)
 
 
+def pair_time(target):
+    """Wall time of two concurrent runs of target() (result asserted by
+    the caller); the best of several pairs is the parallel measurement."""
+    threads = [threading.Thread(target=target) for _ in range(2)]
+    t0 = time.perf_counter()
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return time.perf_counter() - t0
+
+
 def spin(n):
     total = 0
     for i in range(n):
@@ -66,17 +82,15 @@ while True:
     if time.perf_counter() - t0 >= 0.05:
         break
     n *= 2
-t0 = time.perf_counter()
-spin(n)
-spin(n)
-serial_py = time.perf_counter() - t0
-t0 = time.perf_counter()
-spinners = [threading.Thread(target=spin, args=(n,)) for _ in range(2)]
-for thread in spinners:
-    thread.start()
-for thread in spinners:
-    thread.join()
-parallel_py = time.perf_counter() - t0
+def serial_pair():
+    t0 = time.perf_counter()
+    spin(n)
+    spin(n)
+    return time.perf_counter() - t0
+
+
+serial_py = min(serial_pair() for _ in range(2))
+parallel_py = min(pair_time(lambda: spin(n)) for _ in range(3))
 if parallel_py > serial_py * 0.85:
     print(
         "skip: this runner does not run two CPU-bound Python threads in "
@@ -97,6 +111,10 @@ for _ in range(6):
     work += work
 assert single >= 0.05, (
     f"the sort-key call is too fast to observe the parallel overlap ({single:.3f}s)")
+for _ in range(2):
+    t0 = time.perf_counter()
+    assert collation_sort_key(work, "ja") == expected
+    single = min(single, time.perf_counter() - t0)
 
 results = {}
 
@@ -105,18 +123,25 @@ def heavy(name):
     results[name] = collation_sort_key(work, "ja")
 
 
-threads = [threading.Thread(target=heavy, args=(name,)) for name in ("a", "b")]
-t0 = time.perf_counter()
-for thread in threads:
-    thread.start()
-for thread in threads:
-    thread.join()
-pair = time.perf_counter() - t0
+def heavy_pair():
+    results.clear()
+    names = ("a", "b")
+    threads = [threading.Thread(target=heavy, args=(name,)) for name in names]
+    t0 = time.perf_counter()
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    elapsed = time.perf_counter() - t0
+    assert results.get("a") == expected and results.get("b") == expected, (
+        "the concurrent results differ")
+    return elapsed
 
-assert results.get("a") == expected and results.get("b") == expected, (
-    "the concurrent results differ")
+
+pair = min(heavy_pair() for _ in range(3))
+
 assert pair < single * 1.5, (
-    "the two native calls did not run in parallel: pair "
+    "the two native calls did not run in parallel: best pair "
     f"{pair:.3f}s vs single {single:.3f}s (serial would be ~{single * 2:.3f}s)")
 
 print(
