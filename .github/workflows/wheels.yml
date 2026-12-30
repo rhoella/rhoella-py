@@ -102,6 +102,92 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
 
+  # -- free-threaded CPython wheels (rhoella/rhoella-py#106) ---------------
+  # The GIL matrix above stays cp310-abi3. Free-threaded interpreters need
+  # their own ABI (PyO3 0.30 supports free-threaded CPython 3.14+): 3.14t
+  # has no free-threaded stable ABI, so PyO3 builds version-specific cp314t
+  # wheels from the free-threaded interpreter (--no-default-features turns
+  # off the abi3 default); 3.15t+ builds the PEP 803 abi3t stable-ABI
+  # wheel (--features abi3t-py315, one wheel covers every 3.15t+ release).
+  # The extension declares Py_MOD_GIL_NOT_USED (gil_used = false); each
+  # wheel is smoked under its own interpreter, test_freethreaded.py included.
+  free-threaded:
+    name: Free-threaded ${{ matrix.dist }} wheel
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux GNU (manylinux2014 via maturin --zig on the host runner).
+          - { runner: ubuntu-22.04, python: "3.14t", arch: x64, dist: manylinux-x86_64-cp314t, linux: true, abi3t: false }
+          - { runner: ubuntu-22.04, python: "3.15t", arch: x64, dist: manylinux-x86_64-abi3t, linux: true, abi3t: true }
+          - { runner: ubuntu-24.04-arm, python: "3.14t", arch: arm64, dist: manylinux-aarch64-cp314t, linux: true, abi3t: false }
+          - { runner: ubuntu-24.04-arm, python: "3.15t", arch: arm64, dist: manylinux-aarch64-abi3t, linux: true, abi3t: true }
+          - { runner: macos-15, python: "3.14t", arch: arm64, dist: macos-arm64-cp314t, abi3t: false }
+          - { runner: macos-15, python: "3.15t", arch: arm64, dist: macos-arm64-abi3t, abi3t: true }
+          - { runner: macos-15-intel, python: "3.14t", arch: x64, dist: macos-x86_64-cp314t, abi3t: false }
+          - { runner: macos-15-intel, python: "3.15t", arch: x64, dist: macos-x86_64-abi3t, abi3t: true }
+          # Windows.
+          - { runner: windows-2022, python: "3.14t", arch: x64, dist: win-amd64-cp314t, windows: true, abi3t: false }
+          - { runner: windows-2022, python: "3.15t", arch: x64, dist: win-amd64-abi3t, windows: true, abi3t: true }
+          - { runner: windows-11-arm, python: "3.15t", arch: arm64, dist: win-arm64-abi3t, windows: true, abi3t: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.windows != true
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.windows == true
+        with:
+          python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.arch }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Build the free-threaded wheel
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ matrix.linux }}" = "true" ]; then
+            python -m pip install "maturin[zig]"
+            if [ "${{ matrix.abi3t }}" = "true" ]; then
+              python -m maturin build --release --out dist --no-default-features --features abi3t-py315 --zig --compatibility manylinux2014
+            else
+              python -m maturin build --release --out dist --no-default-features --zig --compatibility manylinux2014
+            fi
+          else
+            python -m pip install maturin
+            if [ "${{ matrix.abi3t }}" = "true" ]; then
+              python -m maturin build --release --out dist --no-default-features --features abi3t-py315
+            else
+              python -m maturin build --release --out dist --no-default-features
+            fi
+          fi
+          ls -l dist
+      - name: Smoke the wheel under the free-threaded interpreter
+        run: |
+          python -m pip install pyyaml
+          python -m pip install dist/*.whl
+          mv rhoella rhoella.src
+          python -c "import sys, sysconfig; print(sys.version, 'Py_GIL_DISABLED', sysconfig.get_config_var('Py_GIL_DISABLED'), 'gil_enabled', sys._is_gil_enabled())"
+          python test_freethreaded.py
+          python test_parity.py
+          python test_cldr.py
+          python test_behavior.py
+          python test_collation.py
+          python test_gil.py
+          python test_native_bundle.py
+          python test_native_cldr.py
+          python test_mf2.py
+          python test_units.py
+          python test_punctuation.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheels-${{ matrix.dist }}
+          path: dist/*.whl
+          if-no-files-found: error
+
   # -- smoke tests: install the built wheel and replay a test subset ------
   smoke:
     name: Smoke (${{ matrix.name }})

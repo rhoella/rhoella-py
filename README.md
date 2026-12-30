@@ -124,3 +124,26 @@ calls; **Context** (`rhoella/context.py`) is the state compiled FROM the
 data — the RBNF rule-group cache. A source change (`set_cldr_data` /
 `load_cldr_data` / `clear_cldr_data`) resets both layers together. The
 native extension is a separate engine handle, not one of the layers.
+
+## Free-threaded Python
+
+The PyO3 extension declares `Py_MOD_GIL_NOT_USED`
+(`#[pymodule(gil_used = false)]`) and runs every pure-Rust call under
+`py.detach`, so on a free-threaded interpreter (3.14t+, PyO3 0.30's
+free-threaded floor) importing `rhoella._native` keeps the GIL disabled
+and concurrent native calls run in parallel. Free-threaded wheels ship
+beside the `cp310-abi3` set (3.10–3.14 GIL builds): version-specific
+`cp314t` wheels (3.14t has no free-threaded stable ABI) and the PEP 803
+`abi3t` stable-ABI wheel for 3.15t+ (`abi3t-py315` crate feature). On a
+standard GIL build nothing changes — the binding still releases the
+GIL around each call (`test_gil.py`).
+
+`test_freethreaded.py` checks the contract on a free-threaded build
+(it skips on a standard GIL build): the GIL stays disabled after
+`import rhoella`, and two concurrent heavy native calls finish in
+parallel (the parallel-overlap check is skipped on a runner that cannot
+run two CPU-bound Python threads in parallel either). `NativeBundle`
+stays thread-confined (`#[pyclass(unsendable)]` — PyO3 enforces its
+owning thread at runtime); the CLDR state is behind a mutex, so
+concurrent lookups are safe and the heavy comparators run lock-free
+once compiled.

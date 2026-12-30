@@ -99,3 +99,43 @@ jobs:
       - run: python3 test_mf2_suite.py
       - run: python3 test_collation_options.py
       - run: python3 test_cst.py
+
+  # Free-threaded CPython (rhoella/rhoella-py#106): the same suite under a
+  # free-threaded interpreter (3.14t — PyO3 0.30 supports free-threaded
+  # CPython 3.14+). The extension declares Py_MOD_GIL_NOT_USED
+  # (#[pymodule(gil_used = false)]); test_freethreaded.py checks the GIL
+  # stays disabled after import and that two concurrent native calls run
+  # in parallel.
+  free-threaded:
+    name: Free-threaded python (3.14t)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Clone the testsuite (rhoella/rhoella-testsuite) at $TESTSUITE_REF
+        run: |
+          git clone https://github.com/rhoella/rhoella-testsuite.git ../rhoella-testsuite
+          git -C ../rhoella-testsuite checkout --detach "$TESTSUITE_REF"
+      - name: Verify the vendored testsuite matches the testsuite repo
+        run: diff -r -x .git testsuite ../rhoella-testsuite
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14t"
+      - run: python3 -m pip install pyyaml
+      # The pure-Python suite under the free-threaded interpreter.
+      - run: python3 test_parity.py
+      - run: python3 test_behavior.py
+      - run: python3 test_cldr.py
+      - run: python3 test_units.py
+      - run: python3 test_mf2.py
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - run: python3 -m pip install maturin
+      - name: Build the PyO3 native module (free-threaded)
+        run: |
+          python3 -m maturin build --release --no-default-features
+          python3 -c "import zipfile, glob, shutil; w = glob.glob('rust/target/wheels/*.whl')[0]; print(w); z = zipfile.ZipFile(w); [shutil.copyfileobj(z.open(n), open(n, 'wb')) for n in z.namelist() if n.endswith('.so')]"
+      - run: python3 test_freethreaded.py
+      - run: python3 test_collation.py
+      - run: python3 test_gil.py
+      - run: python3 test_native_cldr.py
+      - run: python3 test_native_bundle.py
+      - run: python3 test_cst.py

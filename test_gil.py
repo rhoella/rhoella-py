@@ -13,9 +13,17 @@ while the worker is still inside the call.
 Run from the repository root:  python3 test_gil.py
 """
 import os
+import sysconfig
 import threading
 import time
 from pathlib import Path
+
+if sysconfig.get_config_var("Py_GIL_DISABLED"):
+    # Free-threaded interpreter (rhoella/rhoella-py#106): there is no GIL to
+    # release; test_freethreaded.py covers the no-GIL contract (GIL stays
+    # disabled after import, concurrent native calls run in parallel).
+    print("skip: free-threaded build (test_freethreaded.py covers the contract)")
+    raise SystemExit(0)
 
 from rhoella import collation_sort_key, set_cldr_data_dir
 
