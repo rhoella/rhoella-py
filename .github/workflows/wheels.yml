@@ -154,16 +154,16 @@ jobs:
           if [ "${{ matrix.linux }}" = "true" ]; then
             python -m pip install "maturin[zig]"
             if [ "${{ matrix.abi3t }}" = "true" ]; then
-              python -m maturin build --release --out dist --zig --compatibility manylinux2014 --features pyo3/abi3t-py315
+              python -m maturin build --release --out dist --no-default-features --features abi3t-py315 --zig --compatibility manylinux2014
             else
-              python -m maturin build --release --out dist --zig --compatibility manylinux2014
+              python -m maturin build --release --out dist --no-default-features --zig --compatibility manylinux2014
             fi
           else
             python -m pip install maturin
             if [ "${{ matrix.abi3t }}" = "true" ]; then
-              python -m maturin build --release --out dist --features pyo3/abi3t-py315
+              python -m maturin build --release --out dist --no-default-features --features abi3t-py315
             else
-              python -m maturin build --release --out dist
+              python -m maturin build --release --out dist --no-default-features
             fi
           fi
           ls -l dist

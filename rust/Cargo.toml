@@ -8,6 +8,17 @@ name = "_native"
 crate-type = ["cdylib"]
 
 [dependencies]
-pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+pyo3 = { version = "0.30", features = ["extension-module"] }
 rhoella = "0.3.9"
 serde_json = "1"
+
+# The stable-ABI selection is a crate feature so the free-threaded wheels can
+# turn it off (rhoella/rhoella-py#106): the default `abi3-py310` builds the
+# GIL wheel matrix; `--no-default-features` builds a version-specific wheel
+# from the running interpreter (cp313t/cp314t on free-threaded 3.13t/3.14t,
+# which have no stable ABI); `--features abi3t-py315` builds the PEP 803
+# free-threaded stable-ABI (abi3t) wheel for 3.15t+.
+[features]
+default = ["abi3-py310"]
+abi3-py310 = ["pyo3/abi3-py310"]
+abi3t-py315 = ["pyo3/abi3t-py315"]
