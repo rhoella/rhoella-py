@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.73](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.73) — 2026-12-30
+
+Free-threaded CPython wheels (rhoella/rhoella-py#106): the PyO3 extension declares `Py_MOD_GIL_NOT_USED` (`#[pymodule(gil_used = false)]`) — importing `rhoella._native` on a free-threaded interpreter (3.13t+) keeps the GIL disabled, and the pure-Rust calls (already `py.detach`) run truly in parallel. Release wheels beside the `cp310-abi3` set: `cp313t` (Linux x86_64/aarch64), `cp314t` (Linux x86_64/aarch64, macOS arm64/x86_64, Windows amd64), and the PEP 803 `abi3t` stable free-threaded ABI wheel (`pyo3/abi3t-py315` feature, 3.15t+: Linux x86_64/aarch64, macOS arm64/x86_64, Windows amd64/arm64). `test_freethreaded.py` verifies the GIL stays disabled after import and that two concurrent native calls run in parallel (a skip on standard GIL builds); a `free-threaded` CI job runs the suite under 3.13t. `NativeBundle` stays thread-confined (`unsendable`, enforced by PyO3 at runtime); the CLDR state is behind its mutex.
+
 ## [v0.3.72](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.72) — 2026-12-30
 
 The sealed fixture moves to rhoella-cldr 0.2.49 — baked JSON trees (rhoella/rhoella#440, the second slice of the zero-copy binary artifacts wave): `units/<locale>.bin`, `display-names/<locale>.bin`, `currencies/<locale>.bin`, `time-zones/<locale>.bin`, `calendars/<locale>.bin`, `rbnf/<locale>.bin` (96, 96, 96, 96, 96, 90) and `subdivision-names.bin` — 571 `json-tree-v1` binaries sealed beside the JSON sources in the family manifests' and the package manifest's `baked` map; the JSON artifacts stay the source and the fallback. The PyO3 core lock moves 0.3.74 -> 0.3.75 (rhoella/rhoella-rs#130): the native engine maps the tree binaries by reference through an mmap and reads each accessor's subtree by key path, materializing only the requested record; big-endian hosts serve the sealed JSON. No Python API change.

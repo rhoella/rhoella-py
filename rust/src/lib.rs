@@ -1094,7 +1094,13 @@ fn ordinal(py: Python<'_>, number: i64, locale: &str, ruleset: &str) -> PyResult
     })
 }
 
-#[pymodule]
+// Free-threaded CPython (rhoella/rhoella-py#106): the module declares
+// Py_MOD_GIL_NOT_USED (gil_used = false) — importing it on a 3.13t+
+// free-threaded interpreter keeps the GIL disabled. Every pure-Rust
+// call runs under py.detach, the CLDR state is behind its own Mutex,
+// and the unsendable NativeBundle stays thread-confined (PyO3 enforces
+// the owning thread at runtime).
+#[pymodule(gil_used = false)]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(collation_sort_key, m)?)?;
     m.add_function(wrap_pyfunction!(collation_compare, m)?)?;
