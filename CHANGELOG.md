@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.70](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.70) — 2026-12-30
+
+The sealed fixture moves to rhoella-cldr 0.2.48 — baked annotation maps (rhoella/rhoella#440, the first slice of the zero-copy binary artifacts wave): `annotations/<locale>.bin` and `annotations-derived/<locale>.bin` (155 binaries: 78 + 77 locales) are sealed in the manifests' `baked` map beside the JSON sources, which stay the source of truth and the fallback. The PyO3 core lock moves from rhoella 0.3.72 to 0.3.73 (rhoella/rhoella-rs#128): the native engine reads the annotation maps by reference through an mmap on little-endian hosts (binary-search lookup, no JSON parse); big-endian hosts, WebAssembly and a package without the binaries serve the sealed JSON. No Python API change.
+
 ## [v0.3.69](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.69) — 2026-12-30
 
 The PyO3 binding releases the GIL around the pure-Rust computation (rhoella/rhoella-py#103). All 120 `#[pyfunction]`s take `py: Python<'_>` and wrap their body in `py.detach(|| …)` (PyO3 0.30's `Ungil` closure): the `&str` arguments stay valid because the caller frame holds the Python objects for the whole call, and the `PyErr` is built without the GIL. Heavy native calls — collation compare / sort key / search, MF2 parse / format, CLDR lookups, RBNF — now run concurrently across Python threads instead of serializing on the GIL; no signature or result changes. New `test_gil.py`: a helper thread runs while a long `collation_sort_key` call is in flight (the call is scaled to ≥ 0.2 s; skipped under 2 CPUs) and the detached result equals the sequential one; the CI and native wheel-smoke lists run it.
