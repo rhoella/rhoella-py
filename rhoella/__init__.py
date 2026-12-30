@@ -1010,10 +1010,11 @@ class _Formatter:
         # variant keys. A merged run carrying literal segments
         # transforms only its text spans.
         self.transform = transform
-        # fluent-rs isolation (pattern.rs): a placeable is wrapped in
-        # U+2068/U+2069 when useIsolating is on and the pattern carries
-        # more than one element — except bare text, units, message
-        # references and term references, which are never isolated.
+        # fluent.js isolation (upstream isolating.yaml): a placeable is
+        # wrapped in U+2068/U+2069 when useIsolating is on and the
+        # pattern carries more than one element — message references
+        # included (rhoella/rhoella#444) — except bare text, units and
+        # term references, which are never isolated.
         self.use_isolating = use_isolating
 
     def _apply_transform(self, text, spans=None):
@@ -1034,7 +1035,7 @@ class _Formatter:
         return "".join(out)
 
     # The elements isolation never wraps.
-    NOT_ISOLATED_TAGS = ("text", "units", "message_ref", "term_ref")
+    NOT_ISOLATED_TAGS = ("text", "units", "term_ref")
 
     def format_pattern(self, elements, stack) -> str:
         out = []

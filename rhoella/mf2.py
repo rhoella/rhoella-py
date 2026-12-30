@@ -1413,8 +1413,22 @@ def _is_number_literal(text):
     return _re.match(r"^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$", text) is not None
 
 
+# The number functions' supported range (rhoella/rhoella#444): the plain
+# expansion is bounded — see _parse_decimal.
+MAX_PLAIN_DIGITS = 1000
+MAX_SCALE = 1000
+
+
 def _parse_decimal(text):
-    """A number-literal as an exact Fraction; None when it does not parse."""
+    """A number-literal as an exact Fraction; None when it does not parse.
+
+    The number functions' supported range (rhoella/rhoella#444) bounds
+    the plain expansion — at most 1,000 integer digits and a scale of
+    1,000. Beyond it the operand is not a numeric value (the
+    bad-operand fallback path) instead of an unbounded expansion: a
+    literal like 22200846463E11031248 would otherwise materialise 11
+    million digits and hang the formatter.
+    """
     import re as _re
     m = _re.match(r"^(-?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$", text)
     if not m:
@@ -1423,8 +1437,14 @@ def _parse_decimal(text):
     if len(int_part) > 1 and int_part.startswith("0"):
         return None
     exp = int(exp_part) if exp_part else 0
-    digits = int(int_part + frac_part)
-    value = Fraction(digits) * (Fraction(10) ** (exp - len(frac_part)))
+    raw_digits = (int_part + frac_part).lstrip("0")
+    if not raw_digits:
+        return Fraction(0)
+    core = raw_digits.rstrip("0")
+    scale = exp - len(frac_part) + (len(raw_digits) - len(core))
+    if scale < -MAX_SCALE or len(core) + scale > MAX_PLAIN_DIGITS:
+        return None
+    value = Fraction(int(core)) * (Fraction(10) ** scale)
     return -value if m.group(1) == "-" else value
 
 
