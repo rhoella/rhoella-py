@@ -16,8 +16,8 @@ and API-accessor suites (upstream classification + resolution vectors
 
 rhoella carries the CLDR code — the sealed-package loader (lazy,
 checksum-verified against the manifest sha256 seals), the RBNF
-evaluator, the package-fed plural rules, the SPELLOUT/ORDINAL/LIST/
-NUMBER default registry and the engine API:
+evaluator, the package-fed plural rules, the NUMBER/DATETIME/SPELLOUT/
+ORDINAL/LIST default registry and the engine API:
 
     from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
@@ -92,9 +92,16 @@ NUMBER default registry and the engine API:
     relative_date("day", -1, "fr")           # hier
     relative_time_pattern("day", 2, "fr", "past")  # il y a {0} jours
 
-The same four functions are registered in every Bundle's default
+The same five functions are registered in every Bundle's default
 registry, so `{ SPELLOUT($n) }` renders inside messages directly; a
-Bundle's registry is the only source of function behavior.
+Bundle's registry is the only source of function behavior. NUMBER
+carries the Intl.NumberFormat option subset Fluent specifies
+(`signDisplay`, `style` percent/currency/unit, `notation` scientific/
+engineering/compact, significant digits, `numberingSystem`), and
+DATETIME renders ISO-8601 input through the sealed date patterns and
+skeletons (`dateStyle`/`timeStyle`, component options, hour cycles,
+`timeZoneName`) — the oracle is
+`testsuite/semantics/expected/fluent-functions.json`.
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

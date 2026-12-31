@@ -25,7 +25,29 @@ from fractions import Fraction
 
 from . import Error
 from . import cldr as _cldr
+from . import numberfmt as number_format
+from . import datefmt as date_format
 from .plural_rules import PluralRules
+
+# The MF2 date option vocabularies (the Ruby reference's
+# DateFormat::FIELDS / LENGTHS / PRECISIONS / TIME_ZONE_STYLES).
+DATE_FIELDS = date_format.FIELDS
+DATE_LENGTHS = date_format.LENGTHS
+TIME_PRECISIONS = date_format.PRECISIONS
+TIME_ZONE_STYLES = date_format.TIME_ZONE_STYLES
+
+# The MF2 number option value maps (spec functions/number.md) — the
+# Ruby reference's Builtins::ENUM_OPTIONS.
+_SIGN_DISPLAY = {"auto": "auto", "always": "always", "exceptZero": "except_zero",
+                 "negative": "negative", "never": "never"}
+_USE_GROUPING = {"auto": "auto", "always": "always", "never": "never",
+                 "min2": "min2", "true": "always", "false": "never"}
+_TRAILING_ZERO = {"auto": "auto", "stripIfInteger": "strip_if_integer"}
+_ROUNDING_PRIORITY = {"auto": "auto", "morePrecision": "more_precision",
+                      "lessPrecision": "less_precision"}
+_CURRENCY_SIGN = {"standard": "standard", "accounting": "accounting"}
+_CURRENCY_DISPLAY = {"symbol": "symbol", "narrowSymbol": "narrow_symbol",
+                     "name": "name", "code": "code", "never": "never"}
 
 
 class Mf2SyntaxError(Error):
@@ -700,510 +722,6 @@ class _Parser:
                     self.check_option_names(value)
 
 
-# ---- number formatting ------------------------------------------------------
-
-ROUNDING_MODES = ("ceil", "floor", "expand", "trunc", "halfCeil", "halfFloor", "halfExpand", "halfTrunc", "halfEven")
-ROUNDING_INCREMENTS = (1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000)
-
-_SIGN_DISPLAY = {"auto": "auto", "always": "always", "exceptZero": "except_zero", "negative": "negative", "never": "never"}
-_USE_GROUPING = {"auto": "auto", "always": "always", "never": "never", "min2": "min2", "true": "always", "false": "never"}
-_TRAILING_ZERO = {"auto": "auto", "stripIfInteger": "strip_if_integer"}
-_ROUNDING_PRIORITY = {"auto": "auto", "morePrecision": "more_precision", "lessPrecision": "less_precision"}
-_CURRENCY_SIGN = {"standard": "standard", "accounting": "accounting"}
-_CURRENCY_DISPLAY = {"symbol": "symbol", "narrowSymbol": "narrow_symbol", "name": "name", "code": "code", "never": "never"}
-
-
-def _locale_data(locale):
-    data = {
-        "decimal": ".", "group": ",", "plus": "+", "minus": "-", "percent": "%",
-        "decimal_pattern": "#,##0.###", "percent_pattern": "#,##0%", "currency_pattern": "¤#,##0.00",
-        "group_size": 3, "min_grouping": 1, "locale": locale,
-    }
-    try:
-        record = _cldr.number_format(locale)
-    except Error:
-        record = None
-    if record is None:
-        try:
-            record = _cldr.number_format("en-US")
-        except Error:
-            record = None
-    if not record:
-        return data
-    symbols = record.get("symbols") or {}
-    data["decimal"] = symbols.get("decimal", data["decimal"])
-    data["group"] = symbols.get("group", data["group"])
-    data["plus"] = symbols.get("plusSign", data["plus"])
-    data["minus"] = symbols.get("minusSign", data["minus"])
-    data["percent"] = symbols.get("percentSign", data["percent"])
-    patterns = record.get("patterns") or {}
-    data["decimal_pattern"] = patterns.get("decimal", data["decimal_pattern"])
-    data["percent_pattern"] = patterns.get("percent", data["percent_pattern"])
-    data["currency_pattern"] = patterns.get("currency", data["currency_pattern"])
-    grouping = record.get("grouping") or {}
-    if grouping.get("primary"):
-        data["group_size"] = int(grouping["primary"])
-    minimum = record.get("minimum_grouping_digits")
-    try:
-        m = int(minimum)
-        if m > 0:
-            data["min_grouping"] = m
-    except (TypeError, ValueError):
-        pass
-    return data
-
-
-def _round_rational(x, mode, negative):
-    fl = x.numerator // x.denominator
-    if x == fl:
-        return fl
-    if mode == "trunc":
-        return fl
-    if mode == "expand":
-        return fl + 1
-    if mode == "ceil":
-        return fl if negative else fl + 1
-    if mode == "floor":
-        return fl + 1 if negative else fl
-    frac = x - fl
-    half = Fraction(1, 2)
-    if frac < half:
-        return fl
-    if frac > half:
-        return fl + 1
-    if mode == "halfTrunc":
-        return fl
-    if mode == "halfEven":
-        return fl if fl % 2 == 0 else fl + 1
-    if mode == "halfCeil":
-        return fl if negative else fl + 1
-    if mode == "halfFloor":
-        return fl + 1 if negative else fl
-    return fl + 1
-
-
-def _round_fraction(mag, max_frac, min_frac, mode, negative, increment):
-    max_frac = max(0, min(100, max_frac))
-    min_frac = max(0, min(max_frac, min_frac))
-    if mag == 0:
-        return "0", "0" * min_frac
-    inc = increment or 1
-    scale = 10 ** max_frac
-    scaled = mag * scale
-    if inc == 1:
-        n = _round_rational(scaled, mode, negative)
-    else:
-        n = _round_rational(scaled / inc, mode, negative) * inc
-    int_part = n // scale
-    frac_part = n % scale
-    int_str = str(int_part)
-    frac_str = "" if max_frac == 0 else str(frac_part).rjust(max_frac, "0")
-    frac_str = frac_str.rstrip("0")
-    if len(frac_str) < min_frac:
-        frac_str = frac_str.ljust(min_frac, "0")
-    return int_str, frac_str
-
-
-def _exponent_of(mag):
-    e = 0
-    if mag >= 1:
-        while mag >= 10 ** (e + 1):
-            e += 1
-    else:
-        while mag < 10 ** e:
-            e -= 1
-    return e
-
-
-def _round_significant(mag, max_sig, min_sig, mode, negative):
-    if mag == 0:
-        return "0", ""
-    e = _exponent_of(mag)
-    scale = max_sig - 1 - e
-    scaled = mag * (10 ** scale) if scale >= 0 else mag / (10 ** -scale)
-    n = _round_rational(scaled, mode, negative)
-    if n >= 10 ** max_sig:
-        n //= 10
-        e += 1
-    digits = str(n)
-    if len(digits) < min_sig:
-        digits = digits.ljust(min_sig, "0")
-    exp10 = e - (len(digits) - 1)
-    if exp10 >= 0:
-        return digits + "0" * exp10, ""
-    if -exp10 >= len(digits):
-        return "0", "0" * (-exp10 - len(digits)) + digits
-    return digits[: len(digits) + exp10], digits[len(digits) + exp10:]
-
-
-def _precision_of(digits):
-    return len((digits[0] + digits[1]).lstrip("0").rstrip("0"))
-
-
-def _digits_for(mag, options, style, negative):
-    mode = options.get("rounding_mode", "half_expand")
-    priority = options.get("rounding_priority", "auto")
-    default_min = 0
-    default_max = 0 if style == "percent" else 3
-    mnsd = options.get("minimum_significant_digits")
-    mxsd = options.get("maximum_significant_digits")
-    has_sd = mnsd is not None or mxsd is not None
-
-    def fraction_digits():
-        lo = options.get("minimum_fraction_digits", default_min)
-        hi = max(lo, options.get("maximum_fraction_digits", default_max))
-        return _round_fraction(mag, hi, lo, mode, negative, options.get("rounding_increment"))
-
-    def significant_digits():
-        return _round_significant(mag, mxsd or 21, mnsd or 1, mode, negative)
-
-    if priority == "auto":
-        return significant_digits() if has_sd else fraction_digits()
-    sd = significant_digits()
-    fd = fraction_digits()
-    sd_more = _precision_of(sd) >= _precision_of(fd)
-    if priority == "more_precision":
-        return sd if sd_more else fd
-    return fd if sd_more else sd
-
-
-def _plain_digits(value, options, locale):
-    """The display value's rounded digits (for :percent already ×100)."""
-    style = options.get("style", "decimal")
-    mag = abs(value)
-    int_str, frac_str = _digits_for(mag, options, style, value < 0)
-    return int_str or "0", frac_str
-
-
-def _round_value(value, options, locale):
-    int_str, frac_str = _plain_digits(value, options, locale)
-    r = Fraction(int_str + ("." + frac_str if frac_str else ""))
-    return -r if value < 0 else r
-
-
-def _currency_digits(code):
-    try:
-        record = _cldr.currency_fraction(code) or {}
-        digits = record.get("digits")
-        return int(digits) if digits is not None else 2
-    except Error:
-        return 2
-
-
-def _currency_marker(options, data):
-    code = options.get("currency") or ""
-    display = options.get("currency_display", "symbol")
-    if display == "never":
-        return ""
-    if display == "code":
-        return code
-    if display == "name":
-        try:
-            return _cldr.currency_name(code, data["locale"]) or code
-        except Error:
-            return code
-    try:
-        form = "narrow" if display == "narrow_symbol" else "standard"
-        return _cldr.currency_symbol(code, data["locale"], form=form) or code
-    except Error:
-        return code
-
-
-def _expand_pattern(sub, style, options, data):
-    first = None
-    last = None
-    for i, c in enumerate(sub):
-        if c in "0#.,":
-            if first is None:
-                first = i
-            last = i
-    if first is None:
-        return "", ""
-    prefix = sub[:first]
-    suffix = sub[last + 1:]
-    if style == "percent":
-        prefix = prefix.replace("%", data["percent"])
-        suffix = suffix.replace("%", data["percent"])
-    elif style == "currency":
-        marker = _currency_marker(options, data)
-        prefix = prefix.replace("¤", marker)
-        suffix = suffix.replace("¤", marker)
-    return prefix, suffix
-
-
-def _pattern_for(style, options, data):
-    pat = data["percent_pattern"] if style == "percent" else data["currency_pattern"] if style == "currency" else data["decimal_pattern"]
-    parts = pat.split(";", 1)
-    pos = _expand_pattern(parts[0], style, options, data)
-    neg = _expand_pattern(parts[1], style, options, data) if len(parts) > 1 else None
-    return pos, neg
-
-
-def _group_chunks(int_str, options, data):
-    ug = options.get("use_grouping", "auto")
-    if ug == "never":
-        return [int_str]
-    min_group = 1 if ug == "always" else 2 if ug == "min2" else data["min_grouping"]
-    size = data["group_size"]
-    if size <= 0 or len(int_str) < size + min_group:
-        return [int_str]
-    chunks = []
-    i = len(int_str)
-    while i > 0:
-        chunks.insert(0, int_str[max(i - size, 0):i])
-        i -= size
-    return chunks
-
-
-def _sign_for(negative, zero, options):
-    sd = options.get("sign_display", "auto")
-    if sd == "always":
-        return "minus" if negative else "plus"
-    if sd == "except_zero":
-        return "minus" if negative else (None if zero else "plus")
-    if sd == "never":
-        return None
-    return "minus" if negative else None
-
-
-def _append_body(pieces, int_str, frac_str, data, options):
-    for i, chunk in enumerate(_group_chunks(int_str, options, data)):
-        if i > 0:
-            pieces.append(("group", data["group"]))
-        pieces.append(("integer", chunk))
-    if frac_str:
-        pieces.append(("decimal", data["decimal"]))
-        pieces.append(("fraction", frac_str))
-
-
-def _build_pieces(value, options, locale):
-    data = _locale_data(locale)
-    style = options.get("style", "decimal")
-    v = value * 100 if style == "percent" else value
-    negative = v < 0
-    mag = -v if negative else v
-    int_str, frac_str = _digits_for(mag, options, style, negative)
-    min_int = options.get("minimum_integer_digits", 1)
-    if len(int_str) < min_int:
-        int_str = "0" * (min_int - len(int_str)) + int_str
-    if options.get("trailing_zero_display") == "strip_if_integer" and frac_str.strip("0") == "":
-        frac_str = ""
-    zero = int_str.strip("0") == "" and frac_str.strip("0") == ""
-    sign = _sign_for(negative, zero, options)
-    pos, neg = _pattern_for(style, options, data)
-    accounting = style == "currency" and options.get("currency_sign") == "accounting"
-    pieces = []
-    if accounting and negative:
-        pieces.append(("literal", "("))
-        if pos[0]:
-            pieces.append(("literal", pos[0]))
-        _append_body(pieces, int_str, frac_str, data, options)
-        if pos[1]:
-            pieces.append(("literal", pos[1]))
-        pieces.append(("literal", ")"))
-        return pieces
-    if negative and sign == "minus" and neg is not None:
-        if neg[0]:
-            pieces.append(("literal", neg[0]))
-        _append_body(pieces, int_str, frac_str, data, options)
-        if neg[1]:
-            pieces.append(("literal", neg[1]))
-        return pieces
-    if pos[0]:
-        pieces.append(("literal", pos[0]))
-    if sign == "minus":
-        pieces.append(("minusSign", data["minus"]))
-    elif sign == "plus":
-        pieces.append(("plusSign", data["plus"]))
-    _append_body(pieces, int_str, frac_str, data, options)
-    if pos[1]:
-        pieces.append(("literal", pos[1]))
-    return pieces
-
-
-def _format_number(value, options, locale):
-    return "".join(text for _, text in _build_pieces(value, options, locale))
-
-
-def _number_parts(value, options, locale):
-    return [{"type": kind, "value": text} for kind, text in _build_pieces(value, options, locale)]
-
-
-# ---- date formatting ----------------------------------------------------------
-
-DATE_FIELDS = ("weekday", "day-weekday", "month-day", "month-day-weekday",
-               "year-month-day", "year-month-day-weekday")
-DATE_LENGTHS = ("long", "medium", "short")
-TIME_PRECISIONS = ("hour", "minute", "second")
-TIME_ZONE_STYLES = ("long", "short")
-
-_DATE_SKELETONS = {
-    "weekday": {"short": "E", "medium": "E", "long": "EEEE"},
-    "day-weekday": {"short": "Ed", "medium": "Ed", "long": "EEEEd"},
-    "month-day": {"short": "Md", "medium": "MMMd", "long": "MMMMd"},
-    "month-day-weekday": {"short": "MEd", "medium": "MMMEd", "long": "MMMMd"},
-    "year-month-day": {"short": "yMd", "medium": "yMMMd", "long": "yMMMMd"},
-    "year-month-day-weekday": {"short": "yMEd", "medium": "yMMMEd", "long": "yMMMMEEEEd"},
-}
-
-
-def _date_length(options):
-    length = options.get("date_length") or "medium"
-    return length if length in DATE_LENGTHS else "medium"
-
-
-def _calendar_symbols(locale):
-    try:
-        return _cldr.calendar_symbols(locale) or _cldr.calendar_symbols("en-US") or {}
-    except Error:
-        return {}
-
-
-def _sym_str(symbols, path, key):
-    cur = symbols
-    for p in path:
-        if not isinstance(cur, dict):
-            return None
-        cur = cur.get(p)
-    if isinstance(cur, dict):
-        v = cur.get(key)
-        return v if isinstance(v, str) else None
-    return None
-
-
-def _date_pattern(locale, fields, length):
-    skeleton = _DATE_SKELETONS.get(fields, _DATE_SKELETONS["year-month-day"]).get(length, "yMMMd")
-    try:
-        pattern = _cldr.date_skeleton(locale, skeleton)
-    except Error:
-        pattern = None
-    if pattern:
-        return pattern
-    try:
-        pattern = _cldr.date_pattern(locale, kind="date", format=length)
-    except Error:
-        pattern = None
-    return pattern or "yMMMd"
-
-
-def _weekday_index(c):
-    import datetime as _dt
-    y, mo, d = c["y"], c["mo"], c["d"]
-    try:
-        wd = _dt.date(y, mo, d).weekday()   # Monday = 0
-    except ValueError:
-        wd = 0
-    return (wd + 1) % 7                      # Sunday = 0
-
-
-def _date_field(letter, count, c, symbols):
-    if letter == "y":
-        return f"{c['y'] % 100:02d}" if count == 2 else str(c["y"])
-    if letter == "M":
-        if count <= 2:
-            return str(c["mo"]).rjust(count, "0")
-        width = "wide" if count >= 4 else "abbreviated"
-        return (_sym_str(symbols, ["months", "format", width], str(c["mo"]))
-                or _sym_str(symbols, ["months", "format", "wide"], str(c["mo"]))
-                or str(c["mo"]))
-    if letter == "d":
-        return f"{c['d']:02d}" if count >= 2 else str(c["d"])
-    if letter in ("E", "e", "c"):
-        key = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")[_weekday_index(c)]
-        return _sym_str(symbols, ["days", "format", "wide" if count >= 4 else "abbreviated"], key) or ""
-    if letter == "H":
-        return str(c["h"]).rjust(count, "0")
-    if letter == "h":
-        hour = c["h"] % 12
-        hour = 12 if hour == 0 else hour
-        return str(hour).rjust(count, "0")
-    if letter == "m":
-        return str(c["mi"]).rjust(count, "0")
-    if letter == "s":
-        return str(c["s"]).rjust(count, "0")
-    if letter == "a":
-        key = "am" if c["h"] < 12 else "pm"
-        return (_sym_str(symbols, ["dayPeriods", "format", "wide"], key)
-                or _sym_str(symbols, ["dayPeriods", "format", "abbreviated"], key) or "")
-    if letter == "G":
-        width = "wide" if count >= 4 else "abbreviated"
-        return _sym_str(symbols, ["eras", width], "0" if c["y"] < 0 else "1") or ""
-    if letter in ("Q", "q"):
-        quarter = (c["mo"] - 1) // 3 + 1
-        return str(quarter) if count <= 2 else (_sym_str(symbols, ["quarters", "abbreviated"], str(quarter)) or "")
-    return ""
-
-
-def _render_date_pattern(pattern, c, symbols):
-    out = []
-    i = 0
-    while i < len(pattern):
-        ch = pattern[i]
-        if ch == "'":
-            if i + 1 < len(pattern) and pattern[i + 1] == "'":
-                out.append("'")
-                i += 2
-            else:
-                j = pattern.find("'", i + 1)
-                if j == -1:
-                    j = len(pattern)
-                out.append(pattern[i + 1:j])
-                i = j + 1
-        elif ch.isalpha():
-            j = i
-            while j < len(pattern) and pattern[j] == ch:
-                j += 1
-            out.append(_date_field(ch, j - i, c, symbols))
-            i = j
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
-
-
-def _format_time(c, options, locale, symbols):
-    precision = options.get("time_precision") or "minute"
-    if precision not in TIME_PRECISIONS:
-        precision = "minute"
-    hour12 = options.get("hour12")
-    if precision == "hour":
-        skeleton = "H" if hour12 is False else "h"
-    elif precision == "second":
-        skeleton = "Hms" if hour12 is False else "hms"
-    else:
-        skeleton = "Hm" if hour12 is False else "hm"
-    try:
-        pattern = _cldr.date_skeleton(locale, skeleton)
-    except Error:
-        pattern = None
-    if not pattern:
-        try:
-            pattern = _cldr.date_pattern(locale, kind="time", format="medium")
-        except Error:
-            pattern = None
-    return _render_date_pattern(pattern or "h:mm a", c, symbols)
-
-
-def _format_date(c, kind, options, locale):
-    symbols = _calendar_symbols(locale)
-    length = _date_length(options)
-    fields = options.get("date_fields") or "year-month-day"
-    if fields not in DATE_FIELDS:
-        fields = "year-month-day"
-    if kind == "time":
-        return _format_time(c, options, locale, symbols)
-    if kind == "datetime":
-        try:
-            separator = _cldr.date_pattern(locale, kind="datetime", format=length)
-        except Error:
-            separator = None
-        separator = separator or "{1}, {0}"
-        date = _render_date_pattern(_date_pattern(locale, fields, length), c, symbols)
-        time = _format_time(c, options, locale, symbols)
-        return separator.replace("{1}", date).replace("{0}", time)
-    return _render_date_pattern(_date_pattern(locale, fields, length), c, symbols)
-
-
 _ISO_DATE = None
 
 
@@ -1333,7 +851,7 @@ class _NumberValue(_Value):
         return self.select_mode is not None
 
     def to_s(self, locale=None):
-        return _format_number(self.value, self.options, locale or self.locale or "en-US")
+        return number_format.format(self.value, self.options, locale or self.locale or "en-US")
 
     def match(self, key, ev):
         if _is_number_literal(key):
@@ -1348,7 +866,7 @@ class _NumberValue(_Value):
 
     def parts(self, locale=None):
         loc = locale or self.locale or "en-US"
-        return [{"type": "number", "locale": loc, "parts": _number_parts(self.value, self.options, loc)}]
+        return [{"type": "number", "locale": loc, "parts": number_format.parts(self.value, self.options, loc)}]
 
     def _exact_serialization(self):
         v = self.display_value()
@@ -1358,7 +876,7 @@ class _NumberValue(_Value):
                 and opts.get("minimum_significant_digits") is None
                 and opts.get("maximum_significant_digits") is None):
             return str(int(v))
-        int_str, frac_str = _plain_digits(v, opts, self.locale or "en-US")
+        int_str, frac_str = number_format.plain_digits(v, opts, self.locale or "en-US")
         text = int_str if not frac_str else f"{int_str}.{frac_str}"
         return ("-" + text) if v < 0 and not text.startswith("-") else text
 
@@ -1366,7 +884,7 @@ class _NumberValue(_Value):
         if self.select_mode is None or self.select_mode == "exact":
             return None
         ptype = "ordinal" if self.select_mode == "ordinal" else "cardinal"
-        int_str, frac_str = _plain_digits(self.display_value(), self.options, locale)
+        int_str, frac_str = number_format.plain_digits(self.display_value(), self.options, locale)
         operand = int_str if not frac_str else f"{int_str}.{frac_str}"
         try:
             return PluralRules.category(operand, locale, ptype)
@@ -1388,7 +906,7 @@ class _DateValue(_Value):
         return self.components
 
     def to_s(self, locale=None):
-        return _format_date(self.components, self.kind, self.options, locale or self.locale or "en-US")
+        return date_format.format(self.components, self.kind, self.options, locale or self.locale or "en-US")
 
     def parts(self, locale=None):
         return [{"type": "datetime", "value": self.to_s(locale), "locale": locale or self.locale}]
@@ -1904,7 +1422,7 @@ class _Evaluator:
                 else:
                     bad(name, text)
             elif name == "roundingMode":
-                if text in ROUNDING_MODES:
+                if text in number_format.ROUNDING_MODES:
                     out["rounding_mode"] = text
                 else:
                     bad(name, text)
@@ -1950,7 +1468,7 @@ class _Evaluator:
                     out["maximum_significant_digits"] = n
             elif name == "roundingIncrement":
                 n = _integer_opt(value)
-                if n is not None and n in ROUNDING_INCREMENTS:
+                if n is not None and n in number_format.ROUNDING_INCREMENTS:
                     out["rounding_increment"] = n
                 else:
                     bad(name, text)
@@ -2002,7 +1520,7 @@ class _Evaluator:
             merged["style"] = "decimal"
             merged["maximum_fraction_digits"] = 0
             merged["minimum_fraction_digits"] = 0
-            value = _round_value(num, merged, self.locale)
+            value = number_format.round_value(num, merged, self.locale)
         return _NumberValue(value, merged, select_mode if selectable else None,
                             select_explicit and selectable, self.locale)
 
@@ -2053,7 +1571,7 @@ class _Evaluator:
                 return ctx.fallback()
         merged = self._operand_number_options(operand, "currency")
         merged.update(self._normalize_number_options(options, self))
-        digits = _currency_digits(currency)
+        digits = number_format.currency_digits(currency)
         if "fractionDigits" in options:
             fd = options["fractionDigits"][0]
             if fd != "auto":
