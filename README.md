@@ -1,5 +1,7 @@
 # rhoella-py
 
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/rhoella/rhoella-py/badge)](https://securityscorecards.dev/viewer/?uri=github.com/rhoella/rhoella-py)
+
 The Python port of [rhoella](https://github.com/rhoella/rhoella) — a
 minimal Fluent (FTL) engine for Metanorma (from the Greek ῥοία: the
 flow). Conformance contract: the vendored `testsuite/` snapshots
@@ -215,3 +217,19 @@ stays thread-confined (`#[pyclass(unsendable)]` — PyO3 enforces its
 owning thread at runtime); the CLDR state is behind a mutex, so
 concurrent lookups are safe and the heavy comparators run lock-free
 once compiled.
+
+## Trust signals
+
+- **Build provenance (SLSA)**: the release workflow attests every
+  distribution it uploads (the wheels and the sdist) with
+  `actions/attest-build-provenance`; verify a downloaded file with
+  `gh attestation verify rhoella-<version>-<tag>.whl --repo rhoella/rhoella-py`.
+- **Trusted Publishing**: PyPI uploads use OIDC — no long-lived registry
+  tokens exist in this repository.
+- **OpenSSF Scorecard**: the weekly `scorecard.yml` workflow scores the
+  repository and publishes the result (badge above).
+- **Security policy**: see [SECURITY.md](SECURITY.md) — report privately
+  through GitHub's vulnerability reporting.
+- The CLDR data package (`rhoella-cldr`) is checksum-sealed: every
+  artifact is SHA-256 verified against `manifest.json` before use, and a
+  tampered or missing artifact fails loudly (`CldrError`).

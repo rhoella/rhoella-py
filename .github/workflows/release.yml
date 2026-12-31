@@ -9,6 +9,12 @@ name: release
 # The platform wheels come from wheels.yml (the 14-target matrix, each
 # smoked against the installed wheel); this workflow adds the source
 # distribution and uploads the set.
+#
+# Trust signals (rhoella/rhoella#466): the publish job attests the exact
+# distributions it uploads (dist/* — every wheel plus the sdist) with
+# SLSA build provenance through actions/attest-build-provenance (Sigstore
+# OIDC; `attestations: write` + `id-token: write`). Verify a downloaded
+# file with `gh attestation verify <file> --repo rhoella/rhoella-py`.
 
 on:
   workflow_dispatch:
@@ -42,6 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       id-token: write
+      attestations: write
+      contents: read
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -54,6 +62,10 @@ jobs:
           path: dist
       - name: List the distributions going to PyPI
         run: ls -l dist
+      - name: Attest the built distributions (SLSA build provenance)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: dist
