@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the NUMBER/DATETIME/SPELLOUT/
 ORDINAL/LIST default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, grapheme_boundaries, word_boundaries, sentence_boundaries, line_break_opportunities, segment, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -69,6 +69,12 @@ ORDINAL/LIST default registry and the engine API:
     zone_alias("Africa/Timbuktu")       # {"replacement": "Africa/Bamako", ...}
     locale_keywords("de-u-co-phonebk")  # {"co": "phonebk"} (BCP 47 -u- keywords)
     len(sentence_suppressions("en"))    # 151
+    grapheme_boundaries("👨‍👩‍👧‍👦a")      # [0, 7, 8] — UAX #29 code point offsets
+    word_boundaries("Hello, world!")    # [0, 5, 6, 7, 12, 13]
+    sentence_boundaries("Hi. Bye!")     # [0, 4, 8]
+    sentence_boundaries("Το κείμενο; Ναί.", locale="el")  # [0, 12, 16] (locale rules)
+    line_break_opportunities("ab cd")   # [3, 5] — UAX #14, no 0, ends at len
+    segment("héllo", "grapheme")        # ["h", "é", "l", "l", "o"]
     unit_gender("length-kilometer", "de")        # "masculine"
     unit_grammatical_pattern("length-kilometer", "other", "de", grammatical_case="dative")
                                             # "{0} Kilometern"
@@ -102,6 +108,19 @@ DATETIME renders ISO-8601 input through the sealed date patterns and
 skeletons (`dateStyle`/`timeStyle`, component options, hour cycles,
 `timeZoneName`) — the oracle is
 `testsuite/semantics/expected/fluent-functions.json`.
+
+Text segmentation evaluates the sealed CLDR 49.1 rule chains
+(`segmentation-rules.json`) over the UCD 18.0.0 property tables
+(`unicode-properties.json`) — no ICU: UAX #29 extended grapheme
+clusters, word and sentence boundaries and UAX #14 line-break
+opportunities (`grapheme_boundaries`, `word_boundaries`,
+`sentence_boundaries`, `line_break_opportunities`, and `segment(text,
+kind)` returning the substrings). Boundaries are Unicode code point
+offsets; the locale overrides (`el`, `en-US-POSIX`, `ja`, `zh`,
+`zh-Hant`) resolve through the subtag ladder and any other locale uses
+the root rules; an unknown `segment` kind raises `ValueError`. The
+oracle is `fixtures/segmentation-oracle.json` (281 cases, replayed by
+`test_segmentation.py`).
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

@@ -1,10 +1,14 @@
 """Cross-leg public surface parity matrix (rhoella/rhoella-rs#127).
 
-``testsuite/surfaces.json`` (rhoella-testsuite v0.1.20) records every
+``testsuite/surfaces.json`` (rhoella-testsuite v0.1.22) records every
 public surface and the name each leg exports it under. This test diffs
 the Python package's exported functions against the matrix's ``python``
-column — a surface added to or removed from the package without
-regenerating the matrix fails here, loudly naming the functions.
+column — a surface removed from the package without regenerating the
+matrix fails here, loudly naming the functions. The package may ADD
+surfaces the snapshot predates (rhoella/rhoella#442 added the five
+segmentation surfaces Ruby-only): each new export must name a row id
+the matrix already carries, so the next regenerated matrix fills its
+python column.
 
     python3 test_surface_parity.py
 """
@@ -40,9 +44,16 @@ actual = sorted(
 expected = sorted(row["python"] for row in rows if row["python"])
 missing = [name for name in expected if name not in actual]
 extra = [name for name in actual if name not in expected]
-assert not missing and not extra, (
-    "python surface differs from testsuite/surfaces.json: "
-    f"missing {missing}, extra {extra}"
+# A new export is allowed when its name is a surface id the matrix
+# already knows (its python column is still null in the snapshot); the
+# regenerated matrix then fills that row's python column.
+unknown = [name for name in extra if name not in ids]
+assert not missing, (
+    f"python exports dropped since testsuite/surfaces.json: {missing}"
+)
+assert not unknown, (
+    "python exports not naming a testsuite/surfaces.json surface id: "
+    f"{unknown}"
 )
 
 shared = sum(
@@ -51,6 +62,8 @@ shared = sum(
 assert shared >= 100, f"shared four-leg surfaces: {shared}"
 
 print(
-    f"surface parity: python exports {len(actual)} functions matching "
-    f"testsuite/surfaces.json ({len(rows)} surfaces, {shared} shared by four legs)"
+    f"surface parity: python exports {len(actual)} functions "
+    f"({len(expected)} in the matrix, {len(extra)} new surfaces the matrix "
+    f"predates) match testsuite/surfaces.json "
+    f"({len(rows)} surfaces, {shared} shared by four legs)"
 )
