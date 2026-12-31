@@ -355,7 +355,11 @@ class Rule:
             return None
         if self.anchor_start and ante_start != 0:
             return None
-        key_end = _matcher_forward(self.key, cps, pos, caps)
+        # The key sees the end-of-text aether too (ICU: a set containing
+        # $ — or a negated set like $BOUNDARY = [^[:L:][:M:][:N:]] —
+        # matches the text boundary in the key, zero-width). rhoella#470,
+        # reference commit 17936c1.
+        key_end = _matcher_forward(self.key, cps, pos, caps, ether=True)
         if key_end is None:
             return None
         post_end = key_end

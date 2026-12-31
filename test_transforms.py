@@ -161,6 +161,12 @@ assert transliterate("ＴＥＳＴ ﹨ ﹩", "und-t-und-latn-d0-ascii") == "TEST
 assert transliterate("φ ꞎ", "IPA-XSampa") == "p\\ K`"
 assert transliterate("zhong guo.", "Spacedhan-Han") == "ｚｈｏｎｇ　ｇｕｏ．"
 
+# #470 (rhoella/rhoella#479): the key also sees the end-of-text aether —
+# fa-fonipa-t-fa's key `اً $BOUNDARY → æn` has no braces, so the
+# complement set matches the text boundary zero-width at the end.
+assert transliterate("اً", "fa-fonipa-t-fa") == "æn"
+assert transliterate("بَعْداً", "fa-fonipa-t-fa") == "bæʔdæn"
+
 # Errors: unknown ids and unsupported transforms.
 try:
     transliterate("x", "No-Such-Transform")
