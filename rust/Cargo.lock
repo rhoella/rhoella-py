@@ -152,9 +152,9 @@ dependencies = [
 
 [[package]]
 name = "rhoella"
-version = "0.3.76"
+version = "0.3.78"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0592bb3ce342fce171d52fd9abe00854e241bb28281fd3e2386368b800e570b3"
+checksum = "52911f8c4088c5438f190bd9e80983c546352424cd3ed5027f796d21fb36a5fa"
 dependencies = [
  "memmap2",
  "serde",
