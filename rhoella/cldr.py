@@ -1339,6 +1339,20 @@ def _unit_locale(locale: str) -> str | None:
     return _resolve(locale, _unit_locales())
 
 
+def unit_ids(locale: str = "en-US", form: str = "long") -> list:
+    """The baked unit ids for a locale and form (the type-unit ids,
+    e.g. "length-kilometer", "speed-kilometer-per-hour") — the Fluent
+    NUMBER unit: option resolves Intl-style core unit identifiers
+    against this list (rhoella/rhoella#441). [] for a locale the
+    package lacks."""
+    form = _unit_form(form)
+    key = _unit_locale(locale)
+    if key is None:
+        return []
+    artifact = _load_artifact(f"units/{key}.json")
+    return sorted((artifact.get("forms", {}).get(form) or {}).keys())
+
+
 def _unit_entry(unit: str, locale: str, form: str) -> dict | None:
     form = _unit_form(form)
     key = _unit_locale(locale)

@@ -5,7 +5,7 @@ name: CI
 # the rhoella/rhoella working copy, the arbiter). The diff gate fails
 # loudly on drift; the parity suite then runs against the vendored copy.
 env:
-  TESTSUITE_REF: "v0.1.20"
+  TESTSUITE_REF: "v0.1.21"
 
 on:
   push:
@@ -35,6 +35,7 @@ jobs:
       - run: python3 test_parity.py
       - run: python3 test_parse_errors.py
       - run: python3 test_behavior.py
+      - run: python3 test_fluent_functions.py
       - run: python3 test_api.py
       - run: python3 test_cldr.py
       - run: python3 test_display_names.py
@@ -128,6 +129,7 @@ jobs:
       - run: python3 test_cldr.py
       - run: python3 test_units.py
       - run: python3 test_mf2.py
+      - run: python3 test_fluent_functions.py
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: python3 -m pip install maturin
       - name: Build the PyO3 native module (free-threaded)

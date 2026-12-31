@@ -55,8 +55,10 @@ the line machine dropped.
 """
 from __future__ import annotations
 
+import datetime as _datetime
 import json as _json
 import os as _os
+from fractions import Fraction
 
 try:
     from . import _native as _NATIVE
@@ -217,79 +219,180 @@ def _integer(function_name: str, value) -> int:
     return int(text, 10)
 
 
-def number_function(value, **opts) -> str:
-    """NUMBER: fluent NUMBER semantics for the default en-US locale —
-    group separators every three integer digits, half-up rounding to
-    ``maximumFractionDigits`` (default 3, the Intl default), zero-padded
-    to ``minimumFractionDigits`` (default 0) and ``minimumIntegerDigits``
-    (default 1). ``useGrouping: false`` disables the separators; unknown
-    options are ignored. The value is decimal-string math — no Float
-    precision artifacts. ``locale:`` localizes the decimal and group
-    signs against the sealed CLDR package's number-symbols record
-    (rhoella-cldr#1) — grouping honors the record's minimumGroupingDigits
-    and the pattern's group size, and the minus sign comes from the
-    record; a locale the package lacks raises CldrError (loud, never
-    silently en-US). Without the option the package is never touched."""
-    match = _NUMBER_SHAPE.match(str(value).strip())
-    if match is None:
-        raise FunctionError(f"NUMBER expects a number, got {_inspect(value)}")
-    locale = opts.get("locale")
-    symbols = None
+# The Fluent NUMBER option tables (rhoella/rhoella#441) — the reference's
+# Rhoella::Functions::NUMBER_* maps. Insertion order is the error
+# message's "(expected one of: …)" order.
+_NUMBER_SIGNS = {"auto": "auto", "always": "always", "never": "never",
+                 "exceptZero": "except_zero"}
+_NUMBER_NOTATIONS = {"standard": "standard", "scientific": "scientific",
+                     "engineering": "engineering", "compact": "compact"}
+_NUMBER_COMPACT_DISPLAYS = {"short": "short", "long": "long"}
+_NUMBER_STYLES = {"decimal": "decimal", "percent": "percent",
+                  "currency": "currency", "unit": "unit"}
+_NUMBER_CURRENCY_DISPLAYS = {"symbol": "symbol", "narrowSymbol": "narrow_symbol",
+                             "code": "code", "name": "name"}
+_NUMBER_UNIT_DISPLAYS = {"short": "short", "long": "long", "narrow": "narrow"}
+_NUMBER_USE_GROUPING = {"auto": "auto", "always": "always", "true": "always",
+                        "never": "never", "false": "never", "min2": "min2"}
+
+
+def _number_option(opts, name, mapping, default):
+    raw = opts.get(name)
+    if raw is None:
+        return default
+    value = mapping.get(str(raw))
+    if value is not None:
+        return value
+    raise FunctionError(
+        f"NUMBER option {name} does not accept {_inspect(raw)} "
+        f"(expected one of: {', '.join(mapping.keys())})")
+
+
+def _number_digit_option(opts, name):
+    raw = opts.get(name)
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if re.fullmatch(r"[0-9]+", text):
+        return int(text, 10)
+    raise FunctionError(
+        f"NUMBER option {name} expects a non-negative integer, got {_inspect(raw)}")
+
+
+def _number_options(opts):
+    style = _number_option(opts, "style", _NUMBER_STYLES, "decimal")
+    currency = None
+    unit = None
+    if style == "currency":
+        raw_value = opts.get("currency")
+        raw = "" if raw_value is None else str(raw_value)
+        if not re.fullmatch(r"[A-Za-z]{3}", raw):
+            raise FunctionError(
+                "NUMBER style currency needs the currency option "
+                f"(a 3-letter ISO 4217 code), got {_inspect(raw_value)}")
+        currency = raw.upper()
+    if style == "unit":
+        raw_value = opts.get("unit")
+        raw = "" if raw_value is None else str(raw_value)
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", raw):
+            raise FunctionError(
+                "NUMBER style unit needs the unit option "
+                f"(a CLDR unit identifier), got {_inspect(raw_value)}")
+        unit = raw
+    return {
+        "style": style,
+        "notation": _number_option(opts, "notation", _NUMBER_NOTATIONS, "standard"),
+        "compact_display": _number_option(opts, "compactDisplay",
+                                          _NUMBER_COMPACT_DISPLAYS, "short"),
+        "sign_display": _number_option(opts, "signDisplay", _NUMBER_SIGNS, "auto"),
+        "use_grouping": _number_option(opts, "useGrouping", _NUMBER_USE_GROUPING, "auto"),
+        "currency": currency,
+        "currency_display": _number_option(opts, "currencyDisplay",
+                                           _NUMBER_CURRENCY_DISPLAYS, "symbol"),
+        "unit": unit,
+        "unit_display": _number_option(opts, "unitDisplay", _NUMBER_UNIT_DISPLAYS, "short"),
+        "numbering_system": opts.get("numberingSystem"),
+        "locale": opts.get("locale"),
+        "minimum_integer_digits": _number_digit_option(opts, "minimumIntegerDigits"),
+        "minimum_fraction_digits": _number_digit_option(opts, "minimumFractionDigits"),
+        "maximum_fraction_digits": _number_digit_option(opts, "maximumFractionDigits"),
+        "minimum_significant_digits": _number_digit_option(opts, "minimumSignificantDigits"),
+        "maximum_significant_digits": _number_digit_option(opts, "maximumSignificantDigits"),
+    }
+
+
+def _number_data(locale, options):
+    """The formatting data for a NUMBER call: the static en-US defaults
+    when no option needs the sealed package (the rhoella-cldr#1 law:
+    without `locale:` the package is never touched), otherwise the
+    package's number-symbol record (the numbering system's record when
+    numberingSystem is named, with its digit table) plus the locale's
+    scientific pattern. A locale the package lacks raises CldrError."""
+    needs_package = (locale is not None
+                     or options.get("style") in ("currency", "unit")
+                     or options.get("notation") == "compact"
+                     or options.get("numbering_system") is not None)
+    if not needs_package:
+        return _number_format.STATIC_EN_DATA
+
+    loc = locale if locale is not None else "en-US"
+    base = None
     if locale is not None:
-        symbols = Cldr.number_symbols(str(locale))
-        if symbols is None:
+        base = Cldr.number_symbols(locale)
+        if base is None:
             raise CldrError(
                 f"no baked number symbols for locale {_inspect(locale)} "
                 f"(package carries: {', '.join(Cldr.locales())})")
-    symbol_set = symbols["symbols"] if symbols else {
-        "decimal": ".", "group": ",", "minusSign": "-"}
-    decimal = symbol_set["decimal"]
-    group = symbol_set["group"]
-    width = _group_width(symbols) if symbols else 3
-    min_group = int(symbols.get("minimum_grouping_digits", 1)) if symbols else 1
-    sign, int_part, frac_part = match.group(1), match.group(2), match.group(3) or ""
-    if sign == "-" and symbols is not None:
-        sign = symbol_set["minusSign"]
-    # Ruby `x || default`: 0 is truthy there — the None sentinel keeps
-    # the reference's semantics (0 is falsy in Python).
-    max_digits = _digits(opts.get("maximumFractionDigits"))
-    max_frac = max(3 if max_digits is None else max_digits, 0)
-    min_digits = _digits(opts.get("minimumFractionDigits"))
-    min_frac = max(0 if min_digits is None else min_digits, 0)
-    if max_frac < min_frac:
-        max_frac = min_frac
-
-    # Round the magnitude half-up at max_frac fraction digits: keep
-    # int+frac padded to exactly len(int)+max_frac digits, look at the
-    # first dropped digit (the reference's decimal-string math).
-    all_digits = int_part + frac_part.ljust(max_frac, "0")
-    keep = len(int_part) + max_frac
-    dropped = all_digits[keep] if len(all_digits) > keep else None
-    scaled = int(all_digits[:keep].lstrip("0") or "0")
-    if dropped is not None and dropped >= "5":
-        scaled += 1
-    scale = 10 ** max_frac
-    frac_str = str(scaled % scale).rjust(max_frac, "0") if max_frac > 0 else ""
-    int_str = str(scaled // scale)
-
-    frac_str = frac_str.rstrip("0")
-    if len(frac_str) < min_frac:
-        frac_str = frac_str.ljust(min_frac, "0")
-    min_int_digits = _digits(opts.get("minimumIntegerDigits"))
-    min_int = max(1 if min_int_digits is None else min_int_digits, 0)
-    int_str = int_str.rjust(min_int, "0")
-    if str(opts.get("useGrouping", "")).lower() != "false":
-        if len(int_str) >= width + min_group:
-            int_str = re.sub(
-                "(\\d)(?=(\\d{%d})+$)" % width, lambda m: m.group(1) + group, int_str)
-    return sign + int_str + (f"{decimal}{frac_str}" if frac_str else "")
+    digits = None
+    ns = options.get("numbering_system")
+    if ns is not None:
+        system = Cldr.numbering_system(str(ns))
+        if not (system and system.get("type") == "numeric" and system.get("digits")):
+            raise FunctionError(
+                f"NUMBER numberingSystem {_inspect(ns)} is not a numeric "
+                "numbering system the package carries")
+        record = Cldr.number_symbols_for(loc, str(ns)) or base or Cldr.number_symbols("en-US")
+        digits = system["digits"]
+    else:
+        record = base or Cldr.number_symbols("en-US")
+    symbols = record.get("symbols") or {}
+    decimal_pattern = record.get("decimal_pattern") or "#,##0.###"
+    try:
+        min_grouping = int(record.get("minimum_grouping_digits") or 0)
+    except (TypeError, ValueError):
+        min_grouping = 0
+    patterns = Cldr.number_patterns(loc) or {}
+    return {
+        "decimal": symbols.get("decimal") or ".",
+        "group": symbols.get("group") or ",",
+        "plus": symbols.get("plusSign") or "+",
+        "minus": symbols.get("minusSign") or "-",
+        "percent": symbols.get("percentSign") or "%",
+        "decimal_pattern": decimal_pattern,
+        "percent_pattern": record.get("percent_pattern") or "#,##0%",
+        "currency_pattern": record.get("currency_pattern") or "¤#,##0.00",
+        "group_size": _number_format.primary_group_size(decimal_pattern),
+        "min_grouping": min_grouping if min_grouping > 0 else 1,
+        "locale": loc,
+        "digits": digits,
+        "scientific_pattern": patterns.get("scientific_pattern") or "#E0",
+    }
 
 
-def _group_width(symbols):
-    """The decimal pattern's primary group size ("#,##0.###" → 3; no
-    separator → 0, never grouped)."""
-    int_part = symbols.get("decimal_pattern", "#,##0.###").split(".", 1)[0]
-    return len(int_part.rsplit(",", 1)[-1])
+def number_function(value, **opts) -> str:
+    """NUMBER: fluent NUMBER semantics over decimal-string math (the
+    value is an exact Fraction — no Float precision artifacts) with the
+    Intl option subset Fluent carries (rhoella/rhoella#441):
+
+      locale, minimumIntegerDigits, minimumFractionDigits,
+      maximumFractionDigits, useGrouping (auto / always / min2 /
+      never, plus the legacy "true"/"false"), signDisplay (auto /
+      always / never / exceptZero), notation (standard / scientific /
+      engineering / compact), compactDisplay (short / long), style
+      (decimal / percent / currency / unit), currency + currencyDisplay
+      (symbol / narrowSymbol / code / name), unit + unitDisplay (short /
+      long / narrow), minimumSignificantDigits /
+      maximumSignificantDigits, numberingSystem.
+
+    Unknown option NAMES are ignored (Fluent's contract); a bad value
+    for a known option raises FunctionError (the NUMBER() fallback), as
+    does a non-numeric value. ``locale:`` looks the symbols up in the
+    sealed package and an unknown locale raises CldrError; without
+    ``locale:`` (and without a data-driven option) the package is never
+    touched. The formatting engine is rhoella.numberfmt.fluent_format;
+    a currency or unit the package does not carry is a loud CldrError."""
+    match = _NUMBER_SHAPE.match(str(value).strip())
+    if match is None:
+        raise FunctionError(f"NUMBER expects a number, got {_inspect(value)}")
+    options = _number_options(opts)
+    data = _number_data(opts.get("locale"), options)
+    digits = match.group(2) + (f".{match.group(3)}" if match.group(3) else "")
+    rational = Fraction(digits)
+    negative_zero = match.group(1) == "-" and rational == 0
+    if match.group(1) == "-":
+        rational = -rational
+    return _number_format.fluent_format(rational, options, data,
+                                        negative_zero=negative_zero)
 
 
 def spellout_function(value, **opts) -> str:
@@ -334,6 +437,198 @@ def list_function(value, **opts) -> str:
                      style=opts.get("style", "standard"))
 
 
+# The Fluent DATETIME option tables (rhoella/rhoella#441) — the
+# reference's Rhoella::Functions::DATETIME_* tables.
+_DATETIME_STYLES = ("full", "long", "medium", "short")
+_DATETIME_COMPONENT_VALUES = {
+    "weekday": ("long", "short", "narrow"),
+    "era": ("long", "short", "narrow"),
+    "year": ("numeric", "2-digit"),
+    "month": ("numeric", "2-digit", "long", "short", "narrow"),
+    "day": ("numeric", "2-digit"),
+    "hour": ("numeric", "2-digit"),
+    "minute": ("numeric", "2-digit"),
+    "second": ("numeric", "2-digit"),
+}
+_DATETIME_HOUR_CYCLES = ("h11", "h12", "h23", "h24")
+_DATETIME_DAY_PERIODS = ("narrow", "short", "long")
+_DATETIME_TIME_ZONE_NAMES = ("short", "long", "shortOffset", "longOffset",
+                             "shortGeneric", "longGeneric")
+_DATETIME_TIME_ZONES = ("UTC", "Etc/UTC")
+_ISO_INSTANT_RE = re.compile(
+    r"\A([0-9]{4})-([0-9]{2})-([0-9]{2})"
+    r"(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\.([0-9]{1,9}))?)?"
+    r"(?:(Z)|([+-])([0-9]{2}):([0-9]{2}))?)?\Z")
+
+
+def _datetime_function(value, **opts) -> str:
+    """DATETIME: fluent's DATETIME builtin (rhoella/rhoella#441) over the
+    sealed CLDR date patterns/skeletons and calendar symbols:
+    ``DATETIME("2026-12-30", dateStyle: "medium")`` /
+    ``DATETIME($ts, year: "numeric", month: "long", day: "numeric")`` /
+    ``DATETIME($ts, timeStyle: "short", timeZone: "UTC")``.
+
+    Input: an ISO-8601 date ("YYYY-MM-DD") or date-time
+    ("YYYY-MM-DDTHH:MM[:SS[.fff]][Z|±HH:MM]"). An offset converts the
+    instant to UTC; a value without an offset is read as UTC (the
+    sealed package carries zone names, not transition rules, so UTC is
+    the only representable zone — timeZone: accepts "UTC" alone).
+    Anything else raises FunctionError (the DATETIME() fallback).
+
+    Options (unknown names ignored; a bad value raises FunctionError):
+    locale, dateStyle / timeStyle (full long medium short), weekday /
+    era (long short narrow), year (numeric 2-digit), month (numeric
+    2-digit long short narrow), day / hour / minute / second (numeric
+    2-digit), fractionalSecondDigits (1 2 3; needs second), dayPeriod
+    (narrow short long; needs hour), hour12 (true false), hourCycle
+    (h11 h12 h23 h24), timeZoneName (short long shortOffset longOffset
+    shortGeneric longGeneric; needs a time component), timeZone ("UTC" /
+    "Etc/UTC"). dateStyle/timeStyle cannot combine with component
+    options; a skeleton the locale's availableFormats does not carry
+    (after width normalisation) is a FunctionError. The engine is
+    rhoella.datefmt.format_intl."""
+    components = _parse_iso_instant(str(value).strip())
+    if components is None:
+        raise FunctionError(
+            f"DATETIME expects an ISO-8601 date or date-time, got {_inspect(value)}")
+    options = _datetime_options(opts)
+    locale = opts.get("locale")
+    if locale is None:
+        locale = "en-US"
+    if Cldr.calendar_symbols(locale) is None:
+        raise CldrError(
+            f"no baked calendar symbols for locale {_inspect(locale)} "
+            f"(package carries: {', '.join(Cldr.locales())})")
+    return _date_format.format_intl(components, options, locale)
+
+
+def _datetime_enum(opts, name, allowed):
+    raw = opts.get(name)
+    if raw is None:
+        return None
+    text = str(raw)
+    if text in allowed:
+        return text
+    raise FunctionError(
+        f"DATETIME option {name} does not accept {_inspect(raw)} "
+        f"(expected one of: {', '.join(allowed)})")
+
+
+def _datetime_options(opts):
+    options = {}
+    date_style = _datetime_enum(opts, "dateStyle", _DATETIME_STYLES)
+    time_style = _datetime_enum(opts, "timeStyle", _DATETIME_STYLES)
+    for name, allowed in _DATETIME_COMPONENT_VALUES.items():
+        value = _datetime_enum(opts, name, allowed)
+        if value is not None:
+            options[name] = value
+    fsd = opts.get("fractionalSecondDigits")
+    if fsd is not None:
+        if str(fsd) not in ("1", "2", "3"):
+            raise FunctionError(
+                f"DATETIME option fractionalSecondDigits does not accept {_inspect(fsd)} "
+                "(expected one of: 1, 2, 3)")
+        options["fractional_second_digits"] = int(str(fsd))
+    dp = _datetime_enum(opts, "dayPeriod", _DATETIME_DAY_PERIODS)
+    if dp is not None:
+        options["day_period"] = dp
+    tzn = _datetime_enum(opts, "timeZoneName", _DATETIME_TIME_ZONE_NAMES)
+    if tzn is not None:
+        options["time_zone_name"] = tzn
+    tz = opts.get("timeZone")
+    if tz is not None:
+        if str(tz) not in _DATETIME_TIME_ZONES:
+            raise FunctionError(
+                "DATETIME timeZone only supports UTC (the sealed package "
+                f"carries no zone transitions), got {_inspect(tz)}")
+    h12 = opts.get("hour12")
+    if h12 is not None:
+        text = str(h12)
+        if text in ("true", "1"):
+            options["hour_cycle"] = "h12"
+        elif text in ("false", "0"):
+            options["hour_cycle"] = "h23"
+        else:
+            raise FunctionError(
+                f"DATETIME option hour12 does not accept {_inspect(h12)} (expected true or false)")
+    else:
+        hc = _datetime_enum(opts, "hourCycle", _DATETIME_HOUR_CYCLES)
+        if hc is not None:
+            options["hour_cycle"] = hc
+
+    component_names = tuple(_DATETIME_COMPONENT_VALUES.keys()) + (
+        "fractionalSecondDigits", "dayPeriod", "hour12", "hourCycle", "timeZoneName")
+    component_used = any(name in opts for name in component_names)
+    if date_style or time_style:
+        if component_used:
+            raise FunctionError(
+                "DATETIME dateStyle/timeStyle cannot combine with component options")
+        if date_style:
+            options["date_style"] = date_style
+        if time_style:
+            options["time_style"] = time_style
+        return options
+
+    if options.get("fractional_second_digits") and options.get("second") is None:
+        raise FunctionError("DATETIME fractionalSecondDigits needs the second option")
+    if options.get("day_period") and options.get("hour") is None:
+        raise FunctionError("DATETIME dayPeriod needs the hour option")
+    if options.get("time_zone_name") and not (
+            options.get("hour") or options.get("minute") or options.get("second")):
+        raise FunctionError(
+            "DATETIME timeZoneName needs a time component (hour, minute or second)")
+
+    if all(options.get(k) is None for k in (
+            "weekday", "era", "year", "month", "day", "hour", "minute", "second")):
+        # Intl's default: year, month and day numeric (skeleton "yMd").
+        options["year"] = "numeric"
+        options["month"] = "numeric"
+        options["day"] = "numeric"
+    return options
+
+
+def _parse_iso_instant(text):
+    """An ISO-8601 date or date-time as UTC components (an explicit
+    offset converts the instant to UTC); None for any other shape."""
+    m = _ISO_INSTANT_RE.match(text)
+    if m is None:
+        return None
+    year = int(m.group(1))
+    month = int(m.group(2))
+    day = int(m.group(3))
+    hour = int(m.group(4)) if m.group(4) else 0
+    minute = int(m.group(5)) if m.group(5) else 0
+    second = int(m.group(6)) if m.group(6) else 0
+    if not (year >= 1 and 1 <= month <= 12 and 1 <= day <= _days_in_month(year, month)):
+        return None
+    if not (hour <= 23 and minute <= 59 and second <= 59):
+        return None
+    offset = 0
+    if m.group(9):
+        oh = int(m.group(10))
+        om = int(m.group(11))
+        if not (oh <= 23 and om <= 59):
+            return None
+        offset = oh * 3600 + om * 60
+        if m.group(9) == "-":
+            offset = -offset
+    millis = int(m.group(7)[:3].ljust(3, "0")) if m.group(7) else 0
+    try:
+        instant = (_datetime.datetime(year, month, day, hour, minute, second)
+                   - _datetime.timedelta(seconds=offset))
+    except (ValueError, OverflowError):
+        return None
+    return {"y": instant.year, "mo": instant.month, "d": instant.day,
+            "h": instant.hour, "mi": instant.minute, "s": instant.second,
+            "ms": millis}
+
+
+def _days_in_month(year, month):
+    if month == 2 and year % 4 == 0 and (year % 100 != 0 or year % 400 == 0):
+        return 29
+    return (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month - 1]
+
+
 class Functions:
     """The default registry hash a Bundle starts with."""
 
@@ -342,6 +637,7 @@ class Functions:
         "SPELLOUT": spellout_function,
         "ORDINAL": ordinal_function,
         "LIST": list_function,
+        "DATETIME": _datetime_function,
     }
 
 
@@ -2383,6 +2679,12 @@ from .cldr import (CldrError, LIST_TYPES, load_cldr_data, set_cldr_data,
                    clear_cldr_data)
 from .cldr import delimiters as _cldr_delimiters
 from .plural_rules import PluralRules, RULES as PLURAL_RULES_OVERRIDE
+# The shared number and date pattern engines (rhoella.numberfmt /
+# rhoella.datefmt — the Ruby reference's Rhoella::NumberFormat /
+# Rhoella::DateFormat): the Fluent NUMBER and
+# DATETIME builtins and the MF2 number/date functions (rhoella/rhoella#441).
+from . import numberfmt as _number_format  # noqa: E402
+from . import datefmt as _date_format  # noqa: E402
 from .rbnf import (Group as RbnfGroup, Rule as RbnfRule, RuleSet as RbnfRuleSet,
                    UnsupportedRuleError, tokenize as rbnf_tokenize)
 from . import punctuation as _punctuation_module

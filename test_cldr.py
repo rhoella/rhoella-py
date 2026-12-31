@@ -268,7 +268,7 @@ checks += 1
 # The registry surface: Bundle.register, the FN() fallbacks, NUMBER
 # options (the reference's Functions::DEFAULT).
 # ---------------------------------------------------------------------------
-assert sorted(Functions.DEFAULT.keys()) == ["LIST", "NUMBER", "ORDINAL", "SPELLOUT"]
+assert sorted(Functions.DEFAULT.keys()) == ["DATETIME", "LIST", "NUMBER", "ORDINAL", "SPELLOUT"]
 checks += 1
 
 bundle = Bundle()
