@@ -129,17 +129,23 @@ grapheme break tests pass 853/853). The oracle is
 `test_segmentation.py`).
 
 CLDR transforms evaluate the sealed 49 transform rules
-(`transforms.json` — 380 transforms, 265 supported) over the UCD 18.0.0
-properties: `transforms()` lists the catalogue with its `supported`
-flags, `transform_lookup(id)` resolves an id, alias, backward alias or
-script short name (`Hira-Latin`, `Latin-Cyrillic`, `Any-Lower`) to
-`{"transform", "direction", "supported"}`, and `transliterate(text, id)`
-applies a transform or a predefined operation (`NFC`, `NFD`, `Lower`,
-`Upper`, `Halfwidth-Fullwidth`, ...):
+(`transforms.json` — 380 transforms, **285 supported**: UnicodeSet
+string elements like `{abc}`, `Any-Title`/`Title`, `\xHH` escapes,
+quoted backslashes and the width special-inverse pair; the 95
+unsupported ones chain to transforms the package does not carry) over
+the UCD 18.0.0 properties: `transforms()` lists the catalogue with its
+`supported` flags, `transform_lookup(id)` resolves an id, alias,
+backward alias or script short name (`Hira-Latin`, `Latin-Cyrillic`,
+`Any-Lower`, `Any-Title`) to `{"transform", "direction", "supported"}`,
+and `transliterate(text, id)` applies a transform or a predefined
+operation (`NFC`, `NFD`, `Lower`, `Upper`, `Title`,
+`Halfwidth-Fullwidth`, ...):
 
     transliterate("Привет мир", "Cyrillic-Latin")   # Privet mir
     transliterate("こんにちは", "Hiragana-Latin")     # kon'nichiha
     transliterate("Privet mir", "Latin-Cyrillic")   # Привет мир
+    transliterate("hello world", "Any-Title")       # Hello World
+    transliterate("ԵՎ", "Armenian-Latin/BGN")       # YEV
 
 Unit conversion evaluates the sealed conversion tables
 (`unit-conversion.json`: prefixes, constants, quantities, 157
@@ -157,8 +163,8 @@ usage="default")` applying the locale's ranked unit preferences, and
     convert_unit_to_preferred("5", "kilometer", locale="en-US") # mile 3.10685596118667
     unit_quantity("mile-per-hour")                             # speed
 
-The oracles are `fixtures/transforms-oracle.json` (119 cases, 19
-lookups, the 265-id supported list, 4 errors — `test_transforms.py`)
+The oracles are `fixtures/transforms-oracle.json` (137 cases, 20
+lookups, the 285-id supported list, 4 errors — `test_transforms.py`)
 and `fixtures/unit-conversion-oracle.json` (600 cases, 11 errors —
 `test_unit_conversion.py`). Errors live in `rhoella.transforms`
 (`UnknownTransformError`, `UnsupportedTransformError`) and
