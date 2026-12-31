@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-py).
 
+## [v0.3.74](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.74) — 2026-12-31
+
+Core lock 0.3.76 and the cross-leg surface parity matrix (rhoella/rhoella-rs#125, #127). The PyO3 core lock (`rust/Cargo.lock`) moves from rhoella 0.3.75 to 0.3.76 (the crate that ships the standalone `rhoella` CLI and `rhoella fmt`). The vendored testsuite moves to rhoella-testsuite v0.1.20 (`surfaces.json` — the cross-leg public surface parity matrix); `test_surface_parity.py` (in CI) diffs the package's exported functions against the matrix's `python` column and fails loudly on any surface added to or removed from a leg without the matrix. No Python source change.
+
 ## [v0.3.73](https://github.com/rhoella/rhoella-py/releases/tag/v0.3.73) — 2026-12-30
 
 Free-threaded CPython wheels (rhoella/rhoella-py#106): the PyO3 extension declares `Py_MOD_GIL_NOT_USED` (`#[pymodule(gil_used = false)]`) — importing `rhoella._native` on a free-threaded interpreter (3.14t+, PyO3 0.30's free-threaded floor) keeps the GIL disabled, and the pure-Rust calls (already `py.detach`) run truly in parallel. Release wheels beside the `cp310-abi3` set: `cp314t` (Linux x86_64/aarch64, macOS arm64/x86_64, Windows amd64) and the PEP 803 `abi3t` stable free-threaded ABI wheel (`abi3t-py315` crate feature, 3.15t+: Linux x86_64/aarch64, macOS arm64/x86_64, Windows amd64/arm64). The stable-ABI selection is a crate feature (`default = ["abi3-py310"]`; `--no-default-features` builds version-specific wheels). `test_freethreaded.py` verifies the GIL stays disabled after import and that two concurrent native calls run in parallel (a skip on standard GIL builds or single-core runners); a `free-threaded` CI job runs the suite under 3.14t, and a `free-threaded` wheels job builds + smokes each wheel under its own interpreter. `NativeBundle` stays thread-confined (`unsendable`, enforced by PyO3 at runtime); the CLDR state is behind its mutex.
