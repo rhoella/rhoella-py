@@ -2810,8 +2810,9 @@ def transforms() -> list:
     per baked CLDR transform, sorted by id — id, aliases,
     backward_aliases, source, target, direction, visibility, variant,
     draft and the ``supported`` flag (its rules compile and every
-    transform it invokes is supported). 265 of the 380 transforms are
-    supported."""
+    transform it invokes is supported). 285 of the 380 transforms are
+    supported (the rest chain to transforms the package does not
+    carry)."""
     return _transforms.listing()
 
 

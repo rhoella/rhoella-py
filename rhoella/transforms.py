@@ -41,9 +41,9 @@ Sets: ``[ ... ]`` (union by juxtaposition, ``&`` intersection, ``-``
 difference, ranges, nested sets, leading ``^`` complement),
 ``[:name:]`` / ``\\p{...}`` / ``\\P{...}`` property sets resolved
 against unicode-properties.json, ``\\uXXXX`` / ``\\UXXXXXXXX`` /
-``\\x{...}`` escapes, ``$`` = U+FFFF, ``$var`` variable references. A
-``{...}`` string element in a set is not supported
-(UnsupportedTransformError).
+``\\x{...}`` / ``\\xHH`` escapes, ``$`` = U+FFFF, ``$var`` variable
+references, and the ``{abc}`` string elements (a sequence matched as
+one alternative, longest first beside the single code points).
 
 The matcher follows ICU's semantics: rules are tried in order at the
 current position; the before context is matched right to left, the key
@@ -107,6 +107,8 @@ SPECIAL_INVERSE = {
     "nfc": "nfd", "nfd": "nfc", "nfkc": "nfkd", "nfkd": "nfkc",
     "lower": "upper", "upper": "lower", "null": "null",
     "title": "lower",
+    "fullwidth_halfwidth": "halfwidth_fullwidth",
+    "halfwidth_fullwidth": "fullwidth_halfwidth",
 }
 
 
@@ -162,6 +164,76 @@ class Lit:
 
     def __init__(self, cps):
         self.cps = tuple(cps)
+
+
+class SetExpr:
+    """A compiled UnicodeSet expression: the code-point ranges (a
+    :class:`UnicodeSet`) plus the string elements (ICU's UnicodeSet
+    string elements — ``{abc}`` in a rule set, a multi-code-point
+    alternative). A CharSet matches one of the string elements (longest
+    first) or one code point from the ranges."""
+
+    __slots__ = ("ranges", "strings")
+
+    def __init__(self, ranges, strings=()):
+        self.ranges = ranges
+        self.strings = tuple(
+            sorted({tuple(x) for x in strings if x}, key=lambda x: -len(x)))
+
+    @classmethod
+    def of(cls, value):
+        return cls(value, ())
+
+    @classmethod
+    def point(cls, cp):
+        return cls(UnicodeSet([(cp, cp)]), ())
+
+    @classmethod
+    def empty(cls):
+        return cls(UnicodeSet.empty(), ())
+
+    def union(self, other):
+        return SetExpr(self.ranges.union(other.ranges),
+                       self.strings + other.strings)
+
+    def intersect(self, other):
+        o = set(other.strings)
+        return SetExpr(self.ranges.intersect(other.ranges),
+                       [x for x in self.strings if x in o])
+
+    def difference(self, other):
+        o = set(other.strings)
+        return SetExpr(self.ranges.difference(other.ranges),
+                       [x for x in self.strings if x not in o])
+
+    def complement(self):
+        return SetExpr(self.ranges.complement(), self.strings)
+
+    def member(self, cp):
+        return self.ranges.member(cp)
+
+    # Match at pos, forward: the longest string element, else one
+    # code point from the ranges. Returns the new position or None.
+    def match_forward(self, cps, pos):
+        n = len(cps)
+        for st in self.strings:
+            ln = len(st)
+            if pos + ln <= n and tuple(cps[pos:pos + ln]) == st:
+                return pos + ln
+        if pos < n and self.ranges.member(cps[pos]):
+            return pos + 1
+        return None
+
+    # Match before pos, backward (the string's last code point is at
+    # pos - 1): the longest string element, else one code point.
+    def match_backward(self, cps, pos):
+        for st in self.strings:
+            ln = len(st)
+            if pos >= ln and tuple(cps[pos - ln:pos]) == st:
+                return pos - ln
+        if pos > 0 and self.ranges.member(cps[pos - 1]):
+            return pos - 1
+        return None
 
 
 class CharSet:
@@ -397,9 +469,10 @@ def _matcher_forward(elements, cps, pos, caps, ether=False):
             pos += len(c)
         elif isinstance(el, CharSet):
             if pos < len(cps):
-                if not el.set.member(cps[pos]):
+                npos = el.set.match_forward(cps, pos)
+                if npos is None:
                     return None
-                pos += 1
+                pos = npos
             elif not (ether and el.set.member(ETHER)):
                 return None
         elif isinstance(el, Seq):
@@ -458,9 +531,10 @@ def _matcher_backward(elements, cps, pos, caps):
             pos -= ln
         elif isinstance(el, CharSet):
             if pos > 0:
-                if not el.set.member(cps[pos - 1]):
+                npos = el.set.match_backward(cps, pos)
+                if npos is None:
                     return None
-                pos -= 1
+                pos = npos
             elif not el.set.member(ETHER):
                 return None
         elif isinstance(el, Seq):
@@ -631,9 +705,9 @@ class _SetReader:
     """Parses a UnicodeSet expression (``[ ... ]``) of a transform rule
     against the sealed unicode-properties artifact: ranges, nesting,
     ``^`` complement, ``&`` intersection, ``-`` difference, ``[:name:]``
-    / ``\\p{...}`` / ``\\P{...}`` properties, ``\\uXXXX`` escapes, ``$``
-    as the aether U+FFFF and ``$var`` variable sets. ``{...}`` string
-    elements are not supported."""
+    / ``\\p{...}`` / ``\\P{...}`` properties, ``\\uXXXX`` / ``\\xHH``
+    escapes, ``$`` as the aether U+FFFF, ``$var`` variable sets and the
+    ``{abc}`` string elements."""
 
     def __init__(self, text, pos, properties, var_set=None):
         self.text = text
@@ -680,7 +754,8 @@ class _SetReader:
                 break
             if c == ":" and _ch(self.text, self.pos + 1) == "]":
                 self.pos += 2
-                return self.props.property("".join(name).strip(), negate), self.pos
+                return SetExpr.of(
+                    self.props.property("".join(name).strip(), negate)), self.pos
             name.append(c)
             self.pos += 1
         self.pos = save
@@ -701,7 +776,8 @@ class _SetReader:
                 break
             if c == "}":
                 self.pos += 1
-                return self.props.property("".join(name).strip(), negate), self.pos
+                return SetExpr.of(
+                    self.props.property("".join(name).strip(), negate)), self.pos
             name.append(c)
             self.pos += 1
         raise UnsupportedTransformError("unterminated property escape")
@@ -709,8 +785,10 @@ class _SetReader:
     def _parse_content(self, stop):
         # Accumulate the plain union as raw ranges (a UnicodeSet
         # normalize per item would be quadratic on the big Han sets);
-        # materialize a UnicodeSet only for the set operators.
+        # materialize a SetExpr only for the set operators. String
+        # elements (``{abc}``) collect beside the ranges.
         ranges = []
+        strings = []
         pending = None  # a single code point a following '-' may range with
         while True:
             self._skip_ws()
@@ -719,11 +797,13 @@ class _SetReader:
                 break
             if c == "&":
                 self.pos += 1
-                rhs = self._parse_chunk(stop)
-                ranges = list(UnicodeSet(ranges).intersect(rhs).ranges)
+                cur = SetExpr(UnicodeSet(ranges), strings).intersect(
+                    self._parse_chunk(stop))
+                ranges = list(cur.ranges.ranges)
+                strings = list(cur.strings)
                 pending = None
             elif c == "-":
-                if pending is None and not ranges:
+                if pending is None and not ranges and not strings:
                     ranges.append((0x2D, 0x2D))
                     self.pos += 1
                     continue
@@ -742,14 +822,17 @@ class _SetReader:
                 if self.pos >= len(self.text) or _ch(self.text, self.pos) == stop:
                     ranges.append((0x2D, 0x2D))
                     continue
-                rhs = self._parse_chunk(stop)
-                ranges = list(UnicodeSet(ranges).difference(rhs).ranges)
+                cur = SetExpr(UnicodeSet(ranges), strings).difference(
+                    self._parse_chunk(stop))
+                ranges = list(cur.ranges.ranges)
+                strings = list(cur.strings)
                 pending = None
             else:
                 item, single = self._parse_item(stop)
-                ranges.extend(item.ranges)
+                ranges.extend(item.ranges.ranges)
+                strings.extend(item.strings)
                 pending = single
-        return UnicodeSet(ranges)
+        return SetExpr(UnicodeSet(ranges), strings)
 
     def _parse_chunk(self, stop):
         self._skip_ws()
@@ -784,8 +867,7 @@ class _SetReader:
             self.pos += 1
             return self._point_set(ETHER), ETHER
         if c == "{":
-            raise UnsupportedTransformError(
-                "UnicodeSet string elements ({...}) are not supported")
+            return self._parse_string_element(), None
         if c == "]":
             raise UnsupportedTransformError("unexpected ] in UnicodeSet")
         cp = self._read_char_item(None)
@@ -793,6 +875,28 @@ class _SetReader:
             raise UnsupportedTransformError(
                 f"unexpected {c!r} in UnicodeSet")
         return self._point_set(cp), cp
+
+    def _parse_string_element(self):
+        # A UnicodeSet string element at pos: ``{...}`` — a sequence of
+        # code points matched as one alternative (ICU's string elements,
+        # e.g. {ԵՎ} or {t͡ʃ}; escapes allowed).
+        self.pos += 1
+        cps = []
+        while True:
+            c = _ch(self.text, self.pos)
+            if c is None:
+                raise UnsupportedTransformError("unterminated string element")
+            if c == "}":
+                self.pos += 1
+                break
+            if c == "\\":
+                cps.append(self._read_escape())
+            else:
+                cps.append(ord(c))
+                self.pos += 1
+        if not cps:
+            raise UnsupportedTransformError("empty string element")
+        return SetExpr(UnicodeSet.empty(), [tuple(cps)])
 
     def _peek_single_char(self, stop):
         c = _ch(self.text, self.pos)
@@ -836,22 +940,26 @@ class _SetReader:
             self.pos += 10
             return int(hex_digits, 16)
         if c == "x":
-            if _ch(self.text, self.pos + 2) != "{":
+            if _ch(self.text, self.pos + 2) == "{":
+                j = self.pos + 3
+                hex_digits = []
+                while True:
+                    ch = _ch(self.text, j)
+                    if ch is None or ch == "}":
+                        break
+                    hex_digits.append(ch)
+                    j += 1
+                digits = "".join(hex_digits)
+                if not (_ch(self.text, j) == "}"
+                        and re.fullmatch(r"[0-9A-Fa-f]{1,6}", digits)):
+                    raise UnsupportedTransformError("bad \\x escape")
+                self.pos = j + 1
+                return int(digits, 16)
+            hex_digits = self.text[self.pos + 2:self.pos + 4]
+            if not re.fullmatch(r"[0-9A-Fa-f]{2}", hex_digits):
                 raise UnsupportedTransformError("bad \\x escape")
-            j = self.pos + 3
-            hex_digits = []
-            while True:
-                ch = _ch(self.text, j)
-                if ch is None or ch == "}":
-                    break
-                hex_digits.append(ch)
-                j += 1
-            digits = "".join(hex_digits)
-            if not (_ch(self.text, j) == "}"
-                    and re.fullmatch(r"[0-9A-Fa-f]{1,6}", digits)):
-                raise UnsupportedTransformError("bad \\x escape")
-            self.pos = j + 1
-            return int(digits, 16)
+            self.pos += 4
+            return int(hex_digits, 16)
         if c == "c":
             ch = _ch(self.text, self.pos + 2)
             if ch is None:
@@ -876,7 +984,7 @@ class _SetReader:
 
     @staticmethod
     def _point_set(cp):
-        return UnicodeSet([(cp, cp)])
+        return SetExpr.point(cp)
 
 
 # --- pattern half parser ------------------------------------------------------
@@ -918,21 +1026,24 @@ def _read_escape(text, i):
             raise UnsupportedTransformError("bad \\U escape")
         return int(hex_digits, 16), i + 10
     if c == "x":
-        if _ch(text, i + 2) != "{":
+        if _ch(text, i + 2) == "{":
+            j = i + 3
+            hex_digits = []
+            while True:
+                ch = _ch(text, j)
+                if ch is None or ch == "}":
+                    break
+                hex_digits.append(ch)
+                j += 1
+            digits = "".join(hex_digits)
+            if not (_ch(text, j) == "}"
+                    and re.fullmatch(r"[0-9A-Fa-f]{1,6}", digits)):
+                raise UnsupportedTransformError("bad \\x escape")
+            return int(digits, 16), j + 1
+        hex_digits = text[i + 2:i + 4]
+        if not re.fullmatch(r"[0-9A-Fa-f]{2}", hex_digits):
             raise UnsupportedTransformError("bad \\x escape")
-        j = i + 3
-        hex_digits = []
-        while True:
-            ch = _ch(text, j)
-            if ch is None or ch == "}":
-                break
-            hex_digits.append(ch)
-            j += 1
-        digits = "".join(hex_digits)
-        if not (_ch(text, j) == "}"
-                and re.fullmatch(r"[0-9A-Fa-f]{1,6}", digits)):
-            raise UnsupportedTransformError("bad \\x escape")
-        return int(digits, 16), j + 1
+        return int(hex_digits, 16), i + 4
     if c == "c":
         ch = _ch(text, i + 2)
         if ch is None:
@@ -1103,11 +1214,11 @@ class _HalfReader:
         return resolve
 
     def _char_set_of(self, elements):
-        acc = UnicodeSet.empty()
+        acc = SetExpr.empty()
         for el in elements:
             if isinstance(el, Lit):
                 if len(el.cps) == 1:
-                    acc = acc.union(UnicodeSet([(el.cps[0], el.cps[0])]))
+                    acc = acc.union(SetExpr.point(el.cps[0]))
                 else:
                     raise UnsupportedTransformError(
                         "a multi-character variable cannot be used inside a set")
@@ -1142,7 +1253,10 @@ class _HalfReader:
                 _, i = _read_quoted(text, i)
                 continue
             if c == "[":
-                _, i = _SetReader(text, i, self.props, None).parse_bracket()
+                # A set in the scan may reference a variable: resolve it
+                # with the half's variable table so the bracket balances.
+                _, i = _SetReader(text, i, self.props,
+                                  self._var_set_proc()).parse_bracket()
                 continue
             if c == "(":
                 depth += 1
@@ -1311,16 +1425,20 @@ class _RuleCompiler:
         quote = None
         while i < n:
             c = text[i]
-            if c == "\\" and i + 1 < n:
-                buf.append(c)
-                buf.append(text[i + 1])
-                i += 2
-                continue
+            # Inside a quoted literal nothing is an escape (a quote is
+            # closed only by the next quote, and ``''`` toggles closed
+            # and open again) — so a backslash there is an ordinary
+            # character ('\\' is the one-character string "\\").
             if quote:
                 buf.append(c)
                 if c == quote:
                     quote = None
                 i += 1
+                continue
+            if c == "\\" and i + 1 < n:
+                buf.append(c)
+                buf.append(text[i + 1])
+                i += 2
                 continue
             if c == "'" and depth == 0:
                 quote = c
@@ -1683,11 +1801,6 @@ def _predef_op(name):
     return None
 
 
-def _raise_unsupported(op):
-    raise UnsupportedTransformError(
-        f"the {PREDEF_NAMES[op]} transform is not implemented")
-
-
 def _normalize_script_id(key):
     base, sep, variant = key.partition("/")
     parts = base.split("-")
@@ -1803,11 +1916,8 @@ def _step_for(name, filter, inverse, stack):
         return _validated_step(entry, filter, stack)
 
     op = _predef_op(name)
-    if op is not None and op != "title":
+    if op is not None:
         return InvokeStep(op=op, filter=filter)
-    if op == "title":
-        raise UnsupportedTransformError(
-            "the Title transform is not implemented")
 
     entry = _alias_lookup(name)
     if entry is None:
@@ -1831,8 +1941,6 @@ def _validated_step(entry, filter, stack):
 def apply_function(name, cps):
     op = _predef_op(name)
     if op is not None:
-        if op == "title":
-            _raise_unsupported(op)
         out = list(cps)
         apply_predef(op, out, 0, len(out))
         return out
@@ -1906,6 +2014,10 @@ def _fullwidth_to_halfwidth(sl):
 def apply_predef(op, cps, start, limit):
     """Apply a predefined operation to cps[start:limit]; returns the new
     limit."""
+    if op == "title":
+        out = _titlecase_cps(cps, start, limit)
+        cps[start:limit] = out
+        return start + len(out)
     sl = cps[start:limit]
     if op == "null":
         return start + len(sl)
@@ -1926,6 +2038,53 @@ def apply_predef(op, cps, start, limit):
             f"unknown predefined transform {op!r}")
     cps[start:limit] = out
     return start + len(out)
+
+
+# Any-Title (ICU's TitlecaseTransliterator): the first cased character
+# of each word is titlecased and the rest of the word lowercased; a
+# word starts at the start of the run or after an uncased,
+# non-case-ignorable character (case-ignorable characters are copied
+# unchanged and keep the mode); the preceding context of the run
+# decides the starting mode (``cased case_ignorable*`` -> lowercase
+# mode). Full case mappings are used (str.capitalize / str.lower over
+# one character: ǆ -> ǅ, ß -> Ss in titlecase).
+def _titlecase_cps(cps, start, limit):
+    props = _unicode_properties()
+    cased = props.property("Cased", False)
+    ignorable = props.property("Case_Ignorable", False)
+
+    do_title = True
+    i = start - 1
+    while i >= 0:
+        cp = cps[i]
+        if cased.member(cp):
+            do_title = False
+            break
+        if not ignorable.member(cp):
+            break
+        i -= 1
+
+    out = []
+    k = start
+    while k < limit:
+        cp = cps[k]
+        k += 1
+        is_cased = cased.member(cp)
+        if not is_cased and ignorable.member(cp):
+            out.append(cp)
+            continue
+        out.extend(_case_map_one(cp, "title" if do_title else "lower"))
+        do_title = not is_cased
+    return out
+
+
+def _case_map_one(cp, mode):
+    """One code point's full case mapping (titlecase through
+    str.capitalize of the single character, lowercase through
+    str.lower — both full Unicode mappings)."""
+    ch = chr(cp)
+    mapped = ch.capitalize() if mode == "title" else ch.lower()
+    return [ord(x) for x in mapped]
 
 
 # --- the public surfaces ------------------------------------------------------
@@ -1965,7 +2124,7 @@ def lookup(id):
     op = _predef_op(key)
     if op is not None:
         return {"transform": PREDEF_NAMES[op], "direction": "forward",
-                "supported": op != "title"}
+                "supported": True}
 
     entry = _alias_lookup(key)
     if entry is None:
@@ -1985,8 +2144,6 @@ def transliterate(text, id):
     key = ("" if id is None else str(id)).strip()
     op = _predef_op(key)
     if op is not None:
-        if op == "title":
-            _raise_unsupported(op)
         cps = [ord(ch) for ch in ("" if text is None else str(text))]
         apply_predef(op, cps, 0, len(cps))
         return "".join(chr(cp) for cp in cps)
