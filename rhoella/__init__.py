@@ -2524,6 +2524,49 @@ def sentence_suppressions(locale: str = "en-US") -> list | None:
     return Cldr.sentence_suppressions(locale)
 
 
+def grapheme_boundaries(text: str, locale: str | None = None) -> list:
+    """The UAX #29 extended grapheme-cluster boundaries of text
+    (rhoella/rhoella#442): Unicode code point offsets — always starting
+    with 0 and ending with len(text); [0] for the empty text. ``locale``
+    selects a baked CLDR locale override through the subtag ladder; None
+    evaluates the root rule chain."""
+    return _segmentation.boundaries("grapheme", text, locale=locale)
+
+
+def word_boundaries(text: str, locale: str | None = None) -> list:
+    """The UAX #29 default word boundaries of text (rhoella/rhoella#442):
+    Unicode code point offsets — always starting with 0 and ending with
+    len(text); [0] for the empty text; every segment including whitespace
+    and punctuation (no word-likeness classification)."""
+    return _segmentation.boundaries("word", text, locale=locale)
+
+
+def sentence_boundaries(text: str, locale: str | None = None) -> list:
+    """The UAX #29 default sentence boundaries of text
+    (rhoella/rhoella#442): Unicode code point offsets — always starting
+    with 0 and ending with len(text); [0] for the empty text. The CLDR
+    abbreviation suppressions (sentence_suppressions) are a separate
+    vocabulary the caller applies."""
+    return _segmentation.boundaries("sentence", text, locale=locale)
+
+
+def line_break_opportunities(text: str, locale: str | None = None) -> list:
+    """The UAX #14 line-break opportunities of text (rhoella/rhoella#442):
+    Unicode code point offsets — no 0 (LB2 never breaks at the start),
+    every break position in (0, len(text)] including mandatory breaks,
+    ending with len(text); [] for the empty text."""
+    return _segmentation.boundaries("line", text, locale=locale)
+
+
+def segment(text: str, kind, locale: str | None = None) -> list:
+    """The segments of text cut at its boundaries (rhoella/rhoella#442):
+    the substrings between consecutive boundary offsets. ``kind`` is
+    'grapheme', 'word', 'sentence' or 'line' (the aliases 'graphemes',
+    'words', 'sentences', 'lines', 'grapheme_cluster(s)' are accepted);
+    an unknown kind raises ValueError."""
+    return _segmentation.segments(kind, text, locale=locale)
+
+
 def unit_gender(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
     """The unit's grammatical gender (rhoella/rhoella#250)."""
     if _native_active():
@@ -2685,6 +2728,7 @@ from .plural_rules import PluralRules, RULES as PLURAL_RULES_OVERRIDE
 # DATETIME builtins and the MF2 number/date functions (rhoella/rhoella#441).
 from . import numberfmt as _number_format  # noqa: E402
 from . import datefmt as _date_format  # noqa: E402
+from . import segmentation as _segmentation  # noqa: E402
 from .rbnf import (Group as RbnfGroup, Rule as RbnfRule, RuleSet as RbnfRuleSet,
                    UnsupportedRuleError, tokenize as rbnf_tokenize)
 from . import punctuation as _punctuation_module

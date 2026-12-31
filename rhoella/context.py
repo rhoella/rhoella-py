@@ -18,8 +18,15 @@ class Context:
     # Compiled RBNF rule groups, keyed (locale, group_name).
     groups: dict[tuple[str, str], Any] = {}
 
+    # Compiled segmentation rulesets, keyed (kind, resolved_locale) —
+    # the rules and property tables compiled over the sealed artifacts
+    # (rhoella/rhoella#442): one entry per break kind and locale
+    # override section.
+    segmentation: dict[tuple[str, str | None], Any] = {}
+
     @classmethod
     def reset(cls) -> None:
         """Drop every compiled value: the data it was compiled from is
         gone, so a surviving group would serve the previous source."""
         cls.groups.clear()
+        cls.segmentation.clear()

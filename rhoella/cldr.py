@@ -906,6 +906,23 @@ def sentence_suppressions(locale: str = "en-US") -> list | None:
     return sentence.get("standard")
 
 
+def segmentation_rules() -> dict:
+    """The CLDR segmentation rule chains (rhoella/rhoella#442): the baked
+    segmentation-rules.json artifact — the root rulesets (grapheme, word,
+    sentence, line: variables and ordered rules in CLDR source order) and
+    the per-locale override sections. The Segmentation engine compiles
+    it."""
+    return _load_artifact("segmentation-rules.json")
+
+
+def unicode_properties() -> dict:
+    """The Unicode property tables the segmentation rules match on
+    (rhoella/rhoella#442): the baked unicode-properties.json artifact
+    (UCD 18.0.0: the 18 properties as sorted [lo, hi] ranges with their
+    alias tables)."""
+    return _load_artifact("unicode-properties.json")
+
+
 def unit_gender(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
     """The unit's grammatical gender (rhoella/rhoella#250)."""
     entry = _unit_entry(unit, locale, form)
