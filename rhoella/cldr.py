@@ -923,6 +923,22 @@ def unicode_properties() -> dict:
     return _load_artifact("unicode-properties.json")
 
 
+def transforms() -> dict:
+    """The CLDR transform rules (rhoella/rhoella#445): the baked
+    transforms.json artifact — all 380 transforms with their verbatim
+    tRule text, metadata and the alias index. The Transforms engine
+    compiles it."""
+    return _load_artifact("transforms.json")
+
+
+def unit_conversion() -> dict:
+    """The CLDR unit conversion tables (rhoella/rhoella#445): the baked
+    unit-conversion.json artifact — prefixes, constants, quantities,
+    convertUnit factors and offsets, the unit-id components and the
+    unit/usage aliases. The UnitConversion engine reads it."""
+    return _load_artifact("unit-conversion.json")
+
+
 def unit_gender(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
     """The unit's grammatical gender (rhoella/rhoella#250)."""
     entry = _unit_entry(unit, locale, form)

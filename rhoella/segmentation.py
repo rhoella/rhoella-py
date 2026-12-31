@@ -72,6 +72,7 @@ from fractions import Fraction
 from . import cldr as _cldr
 from .cldr import CldrError
 from .context import Context
+from .unicode_set import MAX_CP, UnicodeProperties, UnicodeSet as ClassSet
 
 KINDS = ("grapheme", "word", "sentence", "line")
 
@@ -84,8 +85,9 @@ KIND_ALIASES = {
     "line": "line", "lines": "line",
 }
 
-# The last Unicode scalar value.
-MAX_CP = 0x10FFFF
+# The last Unicode scalar value (MAX_CP) and the UnicodeSet/property
+# machinery (ClassSet → UnicodeSet, Properties → UnicodeProperties) live
+# in ./unicode_set.py, shared with ./transforms.py (rhoella/rhoella#445).
 
 # The remap target aliases: CLDR writes the LB10 target as the letter A
 # — UAX #14's "treat as AL" (the $AL variable).
@@ -100,104 +102,6 @@ REMAP_REPRESENTATIVE = 0x61  # 'a'
 _WHITESPACE = " \t\n\r\f\v"
 _NAME_RE = re.compile(r"[A-Za-z0-9_]+")
 _MARKER_RE = re.compile(r"[×÷]")
-
-
-class ClassSet:
-    """A set of Unicode scalar values as sorted, disjoint, inclusive
-    [lo, hi] ranges — the UnicodeSet subset the baked rules use."""
-
-    __slots__ = ("ranges",)
-
-    def __init__(self, ranges):
-        self.ranges = self._normalize(ranges)
-
-    @classmethod
-    def universe(cls):
-        return cls([(0, MAX_CP)])
-
-    @classmethod
-    def empty(cls):
-        return cls([])
-
-    @staticmethod
-    def _normalize(ranges):
-        if not ranges:
-            return ()
-        ordered = sorted((int(lo), int(hi)) for lo, hi in ranges)
-        out = [[ordered[0][0], ordered[0][1]]]
-        for lo, hi in ordered[1:]:
-            last = out[-1]
-            if lo <= last[1] + 1:
-                if hi > last[1]:
-                    last[1] = hi
-            else:
-                out.append([lo, hi])
-        return tuple((lo, hi) for lo, hi in out)
-
-    def union(self, other):
-        return ClassSet(list(self.ranges) + list(other.ranges))
-
-    def intersect(self, other):
-        out = []
-        a = self.ranges
-        b = other.ranges
-        i = 0
-        j = 0
-        while i < len(a) and j < len(b):
-            lo = a[i][0] if a[i][0] > b[j][0] else b[j][0]
-            hi = a[i][1] if a[i][1] < b[j][1] else b[j][1]
-            if lo <= hi:
-                out.append((lo, hi))
-            if a[i][1] < b[j][1]:
-                i += 1
-            else:
-                j += 1
-        return ClassSet(out)
-
-    def difference(self, other):
-        out = []
-        b = other.ranges
-        for lo, hi in self.ranges:
-            cur = lo
-            for blo, bhi in b:
-                if blo > hi:
-                    break
-                if bhi < cur:
-                    continue
-                if cur < blo:
-                    out.append((cur, blo - 1))
-                cur = bhi + 1
-                if cur > hi:
-                    break
-            if cur <= hi:
-                out.append((cur, hi))
-        return ClassSet(out)
-
-    def complement(self):
-        out = []
-        cur = 0
-        for lo, hi in self.ranges:
-            if cur < lo:
-                out.append((cur, lo - 1))
-            cur = hi + 1
-        if cur <= MAX_CP:
-            out.append((cur, MAX_CP))
-        return ClassSet(out)
-
-    def member(self, cp):
-        r = self.ranges
-        lo = 0
-        hi = len(r) - 1
-        while lo <= hi:
-            mid = (lo + hi) >> 1
-            a, b = r[mid]
-            if cp < a:
-                hi = mid - 1
-            elif cp > b:
-                lo = mid + 1
-            else:
-                return True
-        return False
 
 
 # --- the rule AST node types ------------------------------------------------
@@ -258,60 +162,9 @@ class Rep:
         self.max = max
 
 
-class Properties:
-    """Resolves \\p{...} / \\P{...} property escapes against the sealed
-    unicode-properties.json artifact (UCD 18.0.0): properties keyed by
-    canonical name, values by canonical value name, with the UCD alias
-    tables; a lone name is a binary property (\\p{Extended_Pictographic}
-    → True) or a Script value (\\p{Hiragana} → Script=Hiragana)."""
-
-    def __init__(self, artifact):
-        self._props = artifact["properties"]
-        self._prop_aliases = artifact.get("property_aliases") or {}
-        self._value_aliases = artifact.get("value_aliases") or {}
-        self._cache = {}
-
-    def property(self, text, negated):
-        value = self._lookup(text)
-        return value.complement() if negated else value
-
-    def _lookup(self, text):
-        if text in self._cache:
-            return self._cache[text]
-        value = self._build(text)
-        self._cache[text] = value
-        return value
-
-    def _build(self, text):
-        parts = text.split("=", 1)
-        name = parts[0].strip()
-        value = parts[1].strip() if len(parts) == 2 else None
-        prop = self._prop_aliases.get(name, name)
-        if prop not in self._props:
-            script = self._script_value(name)
-            if script is None:
-                raise CldrError(
-                    f"segmentation: unknown Unicode property {name!r}")
-            return self._from_table("Script", script)
-        if value is None:
-            if "True" in self._props[prop]:
-                return self._from_table(prop, "True")
-            raise CldrError(
-                f"segmentation: property {name!r} needs a value")
-        aliases = self._value_aliases.get(prop)
-        canon = aliases.get(value, value) if aliases else value
-        if canon not in self._props[prop]:
-            raise CldrError(
-                f"segmentation: unknown value {value!r} for property {prop}")
-        return self._from_table(prop, canon)
-
-    def _script_value(self, name):
-        aliases = self._value_aliases.get("Script") or {}
-        canon = aliases.get(name, name)
-        return canon if canon in self._props["Script"] else None
-
-    def _from_table(self, prop, value):
-        return ClassSet(self._props[prop][value])
+# The \p{...} / \P{...} property-escape resolver: the shared
+# UnicodeProperties (./unicode_set.py).
+Properties = UnicodeProperties
 
 
 class Parser:
