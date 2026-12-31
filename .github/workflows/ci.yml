@@ -5,7 +5,7 @@ name: CI
 # the rhoella/rhoella working copy, the arbiter). The diff gate fails
 # loudly on drift; the parity suite then runs against the vendored copy.
 env:
-  TESTSUITE_REF: "v0.1.19"
+  TESTSUITE_REF: "v0.1.20"
 
 on:
   push:
@@ -79,6 +79,7 @@ jobs:
       - run: python3 test_subdivision_names.py
       - run: python3 test_number_patterns.py
       - run: python3 test_locale_display_pattern.py
+      - run: python3 test_surface_parity.py
       - run: python3 test_context_architecture.py
       # The collation surface is the Rust core through the PyO3 binding
       # (rhoella#31): the native module is built (stable toolchain +
