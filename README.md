@@ -119,7 +119,11 @@ kind)` returning the substrings). Boundaries are Unicode code point
 offsets; the locale overrides (`el`, `en-US-POSIX`, `ja`, `zh`,
 `zh-Hant`) resolve through the subtag ladder and any other locale uses
 the root rules; an unknown `segment` kind raises `ValueError`. The
-oracle is `fixtures/segmentation-oracle.json` (281 cases, replayed by
+grapheme chain carries the Unicode 18.0.0 final GB9c rule as a baked
+override (rhoella-cldr 0.2.54 replaces CLDR 49.1's pre-revision rule
+9.3 with `InCB=Linker InCB=Extend* × InCB=Consonant`; UCD 18.0.0
+grapheme break tests pass 853/853). The oracle is
+`fixtures/segmentation-oracle.json` (281 cases, replayed by
 `test_segmentation.py`).
 
 CLDR transforms evaluate the sealed 49 transform rules

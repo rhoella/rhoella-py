@@ -149,6 +149,16 @@ assert line_break_opportunities("中文，标点。测试", "zh-Hant-TW") == \
 assert line_break_opportunities("中文，标点。测试", "zh-Hans") == \
     line_break_opportunities("中文，标点。测试", "zh")
 
+# Unicode 18.0.0 final GB9c (UAX #29 rev 48): InCB=Linker InCB=Extend*
+# x InCB=Consonant keeps a linker-initiated conjunct cluster together even
+# without a preceding consonant — the rhoella-cldr 0.2.54 override of
+# CLDR 49.1's pre-revision grapheme rule 9.3. ICU 78.3 (Unicode 17) still
+# breaks these (the reference's segmentation_gate carries the ruling).
+assert grapheme_boundaries("\u094D\u0915") == [0, 2]
+assert grapheme_boundaries("\u094D\u0301\u0915") == [0, 3]
+assert grapheme_boundaries("\u094D\u200D\u0915") == [0, 3]
+assert grapheme_boundaries("\u0915\u094D\u0937") == [0, 3]
+
 # The Context memo: compiled rulesets live in Context.segmentation, the
 # Data layer carries none, and a source change drops them.
 assert len(Context.segmentation) > 0, "compiled rulesets are in the Context layer"
