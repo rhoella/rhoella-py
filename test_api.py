@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 sys.path.insert(0, str(ROOT))
-from rhoella import (Bundle, JunkEntry, ResolutionError, parse,
+from rhoella import (Bundle, Error, JunkEntry, ResolutionError, parse,
                      parse_with_junk, references)
 
 # references(): reference-generated expectations, one row per pattern.
@@ -106,6 +106,46 @@ resource = "\n".join(
 corpus = parse_with_junk(resource)
 assert corpus.messages == parse(resource)
 assert len(corpus.junk) > 0
+checks += 2
+
+# Cyclic message references in select selectors and call arguments
+# (fuzz find, rhoella-rs#145 / rhoella/rhoella#480): a message
+# reference that reaches a message already on the stack falls back to
+# its source form `{id}` instead of recursing without bound; the
+# default arm still wins, and an indirect cycle renders `{id}` for the
+# selector (which matches no key).
+cycle_bundle = Bundle()
+cycle_bundle.add_resource("""
+n = { n ->
+   *[key] Value
+}
+a = { b ->
+    [x] X
+   *[y] Y
+}
+b = { a }
+-t = { $x }
+k = { -t(x: k) }
+""")
+assert cycle_bundle.format("n") == "Value"
+assert cycle_bundle.format("a") == "Y"
+assert cycle_bundle.format("b") == "Y"
+assert cycle_bundle.format("k") == "{k}"
+checks += 4
+
+# The exact fuzz input of 2027-01-01: a self-referential selector
+# followed by other entries, one with an unterminated string literal.
+fuzz_source = ("n = {n\n ->\n   *[key] Value\n}\n\nkey01 = { -term }\n"
+               "key02 = { -term () }\nkey03 = { -term(arg: 1) }\n"
+               'key04 = { -term("positional')
+fuzz_bundle = Bundle()
+fuzz_bundle.add_resource(fuzz_source)
+assert fuzz_bundle.format("n") == "Value"
+for _mid in list(fuzz_bundle.messages):
+    try:
+        fuzz_bundle.format(_mid)
+    except Error:
+        pass
 checks += 2
 
 print(f"python api accessors: {checks} checks green")

@@ -1494,11 +1494,23 @@ class _Formatter:
         if tag == "text":
             return element[1]
         if tag == "message_ref":
-            entry = self.messages.get(element[1])
+            self.budget.spend()
+            message_id = element[1]
+            entry = self.messages.get(message_id)
             if entry is None:
-                return "{%s}" % element[1]
-            return self.format_pattern(_entry_pattern(entry),
-                                       stack + [element[1]])
+                return "{%s}" % message_id
+            # A cyclic reference — a message used as a select selector
+            # (or call argument) that reaches the message being
+            # formatted — falls back to its source form, as _format_ref
+            # does; never recurse without bound (fuzz find, 2027-01-01:
+            # `n = { n -> *[key] ... }`). Mirrors rhoella/rhoella#480
+            # and the Rust core's render_arg guard (rhoella-rs#145).
+            if message_id in stack:
+                return "{%s}" % message_id
+            pattern = _entry_pattern(entry)
+            if pattern is None:
+                return "{%s}" % message_id
+            return self.format_pattern(pattern, stack + [message_id])
         return self.format_pattern([element], stack)
 
 
