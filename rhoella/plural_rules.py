@@ -7,8 +7,22 @@ The rule strings come from the sealed CLDR data package (rhoella.cldr,
 the optional rhoella-cldr data), loaded lazily and checksum-verified.
 RULES stays as the locale-keyed override table (the pluggability
 contract): an entry here wins over the package, so a host can pin or
-patch a locale without re-baking. "other" is implicit (CLDR never
-lists a rule for it) and the fallback.
+patch a locale without re-baking; it is tried under the full locale
+first, then the language subtag. "other" is implicit (CLDR never lists
+a rule for it) and the fallback.
+
+Three TR35 laws (rhoella/rhoella#462, the #455 findings):
+
+  * `n` is the ABSOLUTE value of the source number — a negative number
+    selects the same category as its magnitude (en ordinal `-1` → one,
+    ar cardinal `-3` → few);
+  * the value side of a relation is an integer list: a `a..b` range
+    matches only an integer-valued operand in [a, b], while the
+    operands stay exact Fractions so `v`/`f`/`t` and the `%` remainder
+    match exactly;
+  * the table lookup is the full locale through the CLDR subtag ladder
+    (the package's own `pt-PT` table wins over `pt`; a region with no
+    table falls back to the language, as ICU does).
 """
 from __future__ import annotations
 
@@ -34,7 +48,11 @@ class PluralRules:
         from . import cldr  # local import: cldr → rbnf → plural_rules
 
         language = PluralRules.language(locale)
-        rules = RULES.get(language) or cldr.plural_rules(language, type)
+        rules = (
+            RULES.get(str(locale))
+            or RULES.get(language)
+            or cldr.plural_rules(locale, type)
+        )
         if not rules:
             return "other"
 
@@ -52,12 +70,12 @@ class PluralRules:
 
 
 def operands_for(number: str) -> dict | None:
-    """CLDR operands for a decimal string: n (absolute value — the
-    reference keeps the sign on `n` verbatim), i (integer digits,
-    leading zeros stripped), v (visible fraction digit count, trailing
-    zeros kept), w (without trailing zeros), f and t (the fraction
-    digits as integers, with/without trailing zeros), e = c (the
-    exponent; Fluent numbers carry none)."""
+    """CLDR operands for a decimal string: n (the ABSOLUTE value — the
+    sign never enters an operand, TR35), i (integer digits, leading
+    zeros stripped), v (visible fraction digit count, trailing zeros
+    kept), w (without trailing zeros), f and t (the fraction digits as
+    integers, with/without trailing zeros), e = c (the exponent; Fluent
+    numbers carry none)."""
     match = _NUMBER.match(number.strip())
     if match is None:
         return None
@@ -65,7 +83,7 @@ def operands_for(number: str) -> dict | None:
     frac = match.group(2) or ""
     trimmed = frac.rstrip("0")
     return {
-        "n": Fraction(match.group(0)),
+        "n": Fraction(int_part + ("." + frac if frac else "")),
         "i": int(int_part.lstrip("0") or "0"),
         "v": len(frac),
         "w": len(trimmed),
@@ -78,7 +96,7 @@ def operands_for(number: str) -> dict | None:
 def rule_match(rule: str | None, operands: dict | None) -> bool:
     """CLDR rule-matching subset: relations joined by and/or; each
     relation is `operand [% int] (=|!=) value`, where the value side
-    is a comma-separated list of integers, decimals and a..b ranges.
+    is a comma-separated list of integers and a..b integer ranges.
     The `@integer`/`@decimal` samples trailing a rule are not part of
     matching and are dropped (the baked rules ship without them)."""
     if operands is None or rule is None or rule.strip() == "":
@@ -98,7 +116,10 @@ def relation_match(relation: str, operands: dict) -> bool:
     if match.group(2):
         value = value % int(match.group(2))
     hit = any(
-        bound[0] <= value <= bound[1] if isinstance(bound, tuple)
+        # TR35 value lists are integers: a range matches an
+        # integer-valued operand only (n = 3.5 is outside 3..10).
+        bound[0] <= value <= bound[1] and value.denominator == 1
+        if isinstance(bound, tuple)
         else value == bound
         for bound in range_list(match.group(4))
     )

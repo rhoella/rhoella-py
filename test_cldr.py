@@ -212,6 +212,63 @@ def test_plural_operands_are_ascii_only():
 
 test_plural_operands_are_ascii_only()
 checks += 4
+
+
+# rhoella/rhoella#462 — the three #455 findings (mirrors the Ruby spec).
+def test_plural_rules_three_laws():
+    from fractions import Fraction
+
+    from rhoella.plural_rules import RULES, PluralRules, operands_for
+
+    # 1. n is the absolute value of the source number (TR35).
+    assert operands_for("-1")["n"] == 1
+    assert operands_for("-1.5")["n"] == Fraction(3, 2)
+    assert plural_category(-1, "en", "ordinal") == "one"
+    assert plural_category(-2, "en", "ordinal") == "two"
+    assert plural_category(-3, "en", "ordinal") == "few"
+    assert plural_category("-21", "en", "ordinal") == "one"
+    assert plural_category(-1, "en") == "one"
+    assert plural_category("-0.5", "en") == "other"
+    assert plural_category(-3, "ar") == "few"
+
+    # 2. a..b ranges match integer-valued operands only.
+    assert plural_category("3", "be") == "few"
+    assert plural_category("3.5", "be") == "other"
+    assert plural_category("3.5", "lt") == "many"
+    assert plural_category("1", "ak") == "one"
+    assert plural_category("0.5", "ak") == "other"
+    assert plural_category("0.5", "shi") == "one"
+    assert plural_category("2.5", "shi") == "other"
+
+    # 3. the full locale through the CLDR subtag ladder (pt-PT wins over pt).
+    assert Cldr.plural_rules("pt-PT")["one"] == "i = 1 and v = 0"
+    assert plural_category("0", "pt-PT") == "other"
+    assert plural_category("1", "pt-PT") == "one"
+    assert plural_category("1.5", "pt-PT") == "other"
+    assert plural_category("0", "pt") == "one"
+    assert plural_category("0.5", "pt") == "one"
+    assert plural_category("1", "en-US") == "one"
+    assert plural_category("1", "en-US", "ordinal") == "one"
+
+    # RULES override: full locale first, then the language subtag.
+    saved = dict(RULES)
+    try:
+        RULES.clear()
+        RULES.update({"pt-PT": {"one": "n = 5"}, "pt": {"one": "n = 7"}})
+        assert plural_category(5, "pt-PT") == "one"
+        assert plural_category(7, "pt") == "one"
+        assert plural_category(7, "pt-BR") == "one"
+        assert plural_category(5, "en") == "other"
+        RULES.clear()
+        RULES.update({"pt": {"one": "n = 7"}})
+        assert plural_category(7, "pt-PT") == "one"
+    finally:
+        RULES.clear()
+        RULES.update(saved)
+
+
+test_plural_rules_three_laws()
+checks += 3
 # ---------------------------------------------------------------------------
 # The oracle: the Ruby reference's outputs over the full baked set.
 # ---------------------------------------------------------------------------
