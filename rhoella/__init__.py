@@ -2791,3 +2791,83 @@ from .mf2 import (  # noqa: E402
 )
 
 from .cst import CstStream, cst_diagnostics, cst_parse, cst_print
+
+
+# ---------------------------------------------------------------------------
+# CLDR transforms and unit conversion (rhoella/rhoella#445): the
+# implementation lives in rhoella.transforms / rhoella.unit_conversion
+# (the Ruby reference's port); these names are the public surface.
+# NOTE: importing the transforms submodule binds the package attribute
+# rhoella.transforms to the module, so the public function is defined
+# after the import.
+# ---------------------------------------------------------------------------
+from . import transforms as _transforms  # noqa: E402
+from . import unit_conversion as _unit_conversion  # noqa: E402
+
+
+def transforms() -> list:
+    """The CLDR transform catalogue (rhoella/rhoella#445): one record
+    per baked CLDR transform, sorted by id — id, aliases,
+    backward_aliases, source, target, direction, visibility, variant,
+    draft and the ``supported`` flag (its rules compile and every
+    transform it invokes is supported). 265 of the 380 transforms are
+    supported."""
+    return _transforms.listing()
+
+
+def transform_lookup(id) -> dict | None:
+    """Resolve a transform id through the baked alias index
+    (rhoella/rhoella#445): CLDR ids, the BCP 47 aliases, the backward
+    aliases, the CLDR script-name aliases (Hira-Latin) and the
+    predefined operations (NFC/NFD/Lower/Upper/...). Returns
+    {"transform": canonical id, "direction": "forward" | "backward",
+    "supported": bool}, or None for an unknown id."""
+    return _transforms.lookup(id)
+
+
+def transliterate(text: str, id) -> str:
+    """Apply a CLDR transform (or a predefined operation) to text
+    (rhoella/rhoella#445). Raises
+    rhoella.transforms.UnknownTransformError for an id no alias names
+    and rhoella.transforms.UnsupportedTransformError for a known
+    transform whose rules are outside the engine's scope."""
+    return _transforms.transliterate(text, id)
+
+
+def convert_unit(value, from_unit, to) -> str:
+    """Convert a value between two CLDR unit ids (rhoella/rhoella#445),
+    returning the plain decimal String: exact when it terminates, else
+    rounded half-up to 15 significant digits. Compound and prefixed
+    unit ids are decomposed per the TR35 grammar; ``from_unit`` is the
+    Ruby reference's ``from:`` (a Python keyword). Raises
+    rhoella.unit_conversion.UnknownUnitError /
+    IncompatibleUnitsError; ValueError for a mixed source or a
+    malformed value."""
+    return _unit_conversion.convert(value, from_unit, to)
+
+
+def convert_unit_to_parts(value, from_unit, to) -> list:
+    """Decompose a value into a chain of target units — a mixed unit
+    id (``foot-and-inch``) or a list of unit ids (rhoella/rhoella#445),
+    returning [{"unit": ..., "value": ...}]: every part but the last is
+    the truncated integer count, the last the remaining exact value."""
+    return _unit_conversion.convert_to_parts(value, from_unit, to)
+
+
+def convert_unit_to_preferred(value, from_unit, locale: str = "en-US",
+                              usage: str = "default") -> dict:
+    """Apply the locale's unit preferences (rhoella/rhoella#445):
+    returns {"unit": selected unit id, "parts": [{"unit": ...,
+    "value": ...}]} — the first ranked preference whose geq threshold
+    the value reaches (a mixed preferred unit is decomposed into its
+    chain); the base unit of the input measure when the locale has no
+    record or the quantity has no preference list."""
+    return _unit_conversion.convert_to_preferred(
+        value, from_unit, locale=locale, usage=usage)
+
+
+def unit_quantity(unit) -> str | None:
+    """The CLDR quantity (unit category) of a unit id
+    (rhoella/rhoella#445) — e.g. "kilometer" → "length",
+    "mile-per-hour" → "speed" — or None for an unknown id."""
+    return _unit_conversion.quantity(unit)

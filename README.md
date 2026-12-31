@@ -19,7 +19,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the NUMBER/DATETIME/SPELLOUT/
 ORDINAL/LIST default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, grapheme_boundaries, word_boundaries, sentence_boundaries, line_break_opportunities, segment, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, grapheme_boundaries, word_boundaries, sentence_boundaries, line_break_opportunities, segment, transforms, transform_lookup, transliterate, convert_unit, convert_unit_to_parts, convert_unit_to_preferred, unit_quantity, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -121,6 +121,44 @@ offsets; the locale overrides (`el`, `en-US-POSIX`, `ja`, `zh`,
 the root rules; an unknown `segment` kind raises `ValueError`. The
 oracle is `fixtures/segmentation-oracle.json` (281 cases, replayed by
 `test_segmentation.py`).
+
+CLDR transforms evaluate the sealed 49 transform rules
+(`transforms.json` — 380 transforms, 265 supported) over the UCD 18.0.0
+properties: `transforms()` lists the catalogue with its `supported`
+flags, `transform_lookup(id)` resolves an id, alias, backward alias or
+script short name (`Hira-Latin`, `Latin-Cyrillic`, `Any-Lower`) to
+`{"transform", "direction", "supported"}`, and `transliterate(text, id)`
+applies a transform or a predefined operation (`NFC`, `NFD`, `Lower`,
+`Upper`, `Halfwidth-Fullwidth`, ...):
+
+    transliterate("Привет мир", "Cyrillic-Latin")   # Privet mir
+    transliterate("こんにちは", "Hiragana-Latin")     # kon'nichiha
+    transliterate("Privet mir", "Latin-Cyrillic")   # Привет мир
+
+Unit conversion evaluates the sealed conversion tables
+(`unit-conversion.json`: prefixes, constants, quantities, 157
+convertUnits with factors and offsets) with exact rational arithmetic
+and a plain decimal result: `convert_unit(value, from_unit, to)` (the
+reference's `from:` is a Python keyword), `convert_unit_to_parts(value,
+from_unit, to)` for mixed chains (`"foot-and-inch"` or a unit list),
+`convert_unit_to_preferred(value, from_unit, locale="en-US",
+usage="default")` applying the locale's ranked unit preferences, and
+`unit_quantity(unit)` for a unit's CLDR quantity:
+
+    convert_unit(3.5, "kilometer", "meter")                    # 3500
+    convert_unit(0, "celsius", "fahrenheit")                   # 32
+    convert_unit_to_parts("1.88", "meter", "foot-and-inch")    # foot 6, inch 2.01574803149606
+    convert_unit_to_preferred("5", "kilometer", locale="en-US") # mile 3.10685596118667
+    unit_quantity("mile-per-hour")                             # speed
+
+The oracles are `fixtures/transforms-oracle.json` (119 cases, 19
+lookups, the 265-id supported list, 4 errors — `test_transforms.py`)
+and `fixtures/unit-conversion-oracle.json` (600 cases, 11 errors —
+`test_unit_conversion.py`). Errors live in `rhoella.transforms`
+(`UnknownTransformError`, `UnsupportedTransformError`) and
+`rhoella.unit_conversion` (`UnknownUnitError`, `IncompatibleUnitsError`,
+base `Error`); a mixed source/target or a malformed value raises
+`ValueError`.
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

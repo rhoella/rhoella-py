@@ -24,9 +24,23 @@ class Context:
     # override section.
     segmentation: dict[tuple[str, str | None], Any] = {}
 
+    # The transform engine's compiled state (rhoella/rhoella#445): the
+    # compiled transforms keyed (transform_id, direction), the record
+    # index, the case-insensitive alias map, the shared Unicode
+    # properties resolver and the small derived tables (NFD composer,
+    # kana composition). Cleared with the data it was compiled from.
+    transforms: dict[str, Any] = {}
+
+    # The unit-conversion caches (rhoella/rhoella#445): parsed unit ids
+    # and dimension vectors, the factor-expression table, the prefix
+    # order, the quantity and base-unit indexes.
+    unit_conversion: dict[str, Any] = {}
+
     @classmethod
     def reset(cls) -> None:
         """Drop every compiled value: the data it was compiled from is
         gone, so a surviving group would serve the previous source."""
         cls.groups.clear()
         cls.segmentation.clear()
+        cls.transforms.clear()
+        cls.unit_conversion.clear()
