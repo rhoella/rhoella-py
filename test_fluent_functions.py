@@ -7,18 +7,15 @@ and 133 DATETIME cases (dateStyle/timeStyle, component skeletons, hour
 cycles, timeZoneName, day periods, CldrError where the package lacks
 the locale) — plus named checks of the contract.
 
-The Rust core gains these functions in the next core bump, so the
-script forces the pure-Python engine (RHOELLA_ENGINE=ruby): the oracle
-must never route through an older native core.
+The Rust core carries these functions since 0.3.78, so the oracle
+replays on whichever engine is active: the pure-Python engine, or the
+native core when the built extension is installed.
 
 Run from the repository root:  python3 test_fluent_functions.py
 """
 import json
-import os
 import sys
 from pathlib import Path
-
-os.environ["RHOELLA_ENGINE"] = "ruby"
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))

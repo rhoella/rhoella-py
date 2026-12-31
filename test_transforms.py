@@ -8,18 +8,15 @@ plus named checks of the contract (predefined operations, script-name
 aliases, case-insensitive aliases, the error hierarchy, the Context
 memo and its reset with the data source).
 
-The Rust core gains these surfaces in the next core bump, so the script
-forces the pure-Python engine (RHOELLA_ENGINE=ruby): the oracle must
-never route through an older native core.
+The surfaces are pure-Python readers over the sealed package; the
+oracle replays on whichever engine is active (the native core carries
+transforms 285/380 since 0.3.79).
 
 Run from the repository root:  python3 test_transforms.py
 """
 import json
-import os
 import sys
 from pathlib import Path
-
-os.environ["RHOELLA_ENGINE"] = "ruby"
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))

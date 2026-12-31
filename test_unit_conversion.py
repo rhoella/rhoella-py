@@ -10,18 +10,16 @@ malformed value) and named checks of the contract (exact decimal
 output, mixed chains, the error hierarchy, the Context caches and their
 reset with the data source).
 
-The Rust core gains these surfaces in the next core bump, so the script
-forces the pure-Python engine (RHOELLA_ENGINE=ruby).
+The surfaces are pure-Python readers over the sealed package; the
+oracle replays on whichever engine is active (the native core carries
+unit conversion since 0.3.79).
 
 Run from the repository root:  python3 test_unit_conversion.py
 """
 import json
-import os
 import sys
 from collections import Counter
 from pathlib import Path
-
-os.environ["RHOELLA_ENGINE"] = "ruby"
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))

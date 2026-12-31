@@ -3,7 +3,6 @@
 Run from the repository root:  python3 test_parity.py
 """
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -18,48 +17,26 @@ from rhoella import Bundle, Error, load_cldr_data
 # fixture copy — rhoella-cldr v0.1.0 bytes — until the package is cut).
 load_cldr_data(ROOT / "fixtures" / "cldr")
 
-# The selector-cycle vectors (testsuite v0.1.29, rhoella/rhoella#480)
-# pin the render_arg cycle guard. The native core lock (rhoella 0.3.78)
-# predates the Rust guard (rhoella-rs PR #152, shipped in core 0.3.79),
-# so these cases force the pure-Python engine — like the plural-law pins
-# in test_cldr.py — until the next core-lock bump.
-PURE_VECTORS = frozenset({
-    "selector-cycle-self",
-    "selector-cycle-indirect-a",
-    "selector-cycle-indirect-b",
-})
-
-
 def run_case(resource, case_id, expected):
     # The optional attribute exercises the reachable ResolutionError; an
     # error records its CLASS and its MESSAGE — the text is contract
     # (this leg rendered 'single-quoted' ids where the reference prints
     # "double" until the vectors pinned the wording).
     attribute = expected.get("attribute")
-    saved_engine = os.environ.get("RHOELLA_ENGINE")
-    if case_id in PURE_VECTORS:
-        os.environ["RHOELLA_ENGINE"] = "ruby"
+    bundle = Bundle()
     try:
-        bundle = Bundle()
-        try:
-            bundle.add_resource((ROOT / resource).read_text(encoding="utf-8"))
-            got = {"message": expected["message"], "vars": expected["vars"]}
-            if attribute is not None:
-                got["attribute"] = attribute
-            got["expected"] = bundle.format(expected["message"], expected["vars"],
-                                            attribute)
-        except Error as exc:
-            got = {"message": expected["message"], "vars": expected["vars"]}
-            if attribute is not None:
-                got["attribute"] = attribute
-            got["error"] = type(exc).__name__
-            got["error_message"] = str(exc)
-    finally:
-        if case_id in PURE_VECTORS:
-            if saved_engine is None:
-                os.environ.pop("RHOELLA_ENGINE", None)
-            else:
-                os.environ["RHOELLA_ENGINE"] = saved_engine
+        bundle.add_resource((ROOT / resource).read_text(encoding="utf-8"))
+        got = {"message": expected["message"], "vars": expected["vars"]}
+        if attribute is not None:
+            got["attribute"] = attribute
+        got["expected"] = bundle.format(expected["message"], expected["vars"],
+                                        attribute)
+    except Error as exc:
+        got = {"message": expected["message"], "vars": expected["vars"]}
+        if attribute is not None:
+            got["attribute"] = attribute
+        got["error"] = type(exc).__name__
+        got["error_message"] = str(exc)
     assert got == expected, f"{case_id}: {got!r} != {expected!r}"
 
 
