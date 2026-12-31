@@ -7,18 +7,15 @@ zh-Hant and their subtag ladders) — plus named checks of the contract
 (the boundary-list shapes, astral offsets, unknown kind, the Context
 memo and its reset with the data source).
 
-The Rust core gains these surfaces in the next core bump, so the script
-forces the pure-Python engine (RHOELLA_ENGINE=ruby): the oracle must
-never route through an older native core.
+The surfaces are pure-Python readers over the sealed package; the
+oracle replays on whichever engine is active (the native core carries
+segmentation since 0.3.79).
 
 Run from the repository root:  python3 test_segmentation.py
 """
 import json
-import os
 import sys
 from pathlib import Path
-
-os.environ["RHOELLA_ENGINE"] = "ruby"
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
