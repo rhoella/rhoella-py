@@ -36,6 +36,12 @@ class Context:
     # order, the quantity and base-unit indexes.
     unit_conversion: dict[str, Any] = {}
 
+    # The Unicode normalization memo (rhoella/rhoella#470): the parsed
+    # compatibility-decomposition table, the Full_Composition_Exclusion
+    # set and the derived canonical composition table, read from the
+    # sealed normalization.json artifact (rhoella-cldr 0.2.57).
+    normalization: dict[str, Any] = {}
+
     @classmethod
     def reset(cls) -> None:
         """Drop every compiled value: the data it was compiled from is
@@ -44,3 +50,4 @@ class Context:
         cls.segmentation.clear()
         cls.transforms.clear()
         cls.unit_conversion.clear()
+        cls.normalization.clear()

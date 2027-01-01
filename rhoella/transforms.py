@@ -5,7 +5,10 @@ data/transforms.json: all 380 transforms with their verbatim tRule
 text, metadata and the alias index) over the sealed Unicode property
 tables (data/unicode-properties.json, UCD 18.0.0) — no ICU: the rules
 and the properties are data. Ported from the Ruby reference
-(reference/ruby/rhoella/transforms.rb), the arbiter.
+(reference/ruby/rhoella/transforms.rb), the arbiter. The predefined
+normalization operations (NFC/NFD/NFKC/NFKD) evaluate the baked
+UCD 18.0.0 tables (./normalization.py) on every path — never the host
+unicodedata, whose Unicode version follows the Python runtime.
 
 Public surfaces (rhoella/__init__.py): transforms (the transform
 catalogue with a ``supported`` flag), transform_lookup(id) (alias
@@ -63,6 +66,7 @@ import unicodedata
 
 from . import Error as _RhoellaError
 from . import cldr as _cldr
+from . import normalization as _normalization
 from .cldr import CldrError
 from .context import Context
 from .unicode_set import UnicodeProperties, UnicodeSet
@@ -1959,27 +1963,22 @@ def apply_function(name, cps):
 
 
 def _kana_compose_map():
+    """The kana + voiced mark compositions (ｶﾞ → ガ) from the baked
+    canonical decomposition table (the reference's kana_compose_map)."""
     def build():
         table = {}
-        for cp in range(0x3000, 0x3100):
-            d = unicodedata.decomposition(chr(cp))
-            if not d or d.startswith("<"):
-                continue
-            parts = d.split()
-            if len(parts) == 2:
-                a, b = int(parts[0], 16), int(parts[1], 16)
-                if b in (0x3099, 0x309A):
-                    table[(a, b)] = cp
+        for cp, d in _normalization.nfd_entries():
+            if len(d) == 2 and d[1] in (0x3099, 0x309A):
+                table[(d[0], d[1])] = cp
         return table
 
     return _memo(Context.transforms, "kana_compose", build)
 
 
 def _nfd_of(cp):
-    s = unicodedata.normalize("NFD", chr(cp))
-    if s == chr(cp):
-        return None
-    return tuple(ord(x) for x in s)
+    """The full canonical decomposition of cp from the baked UCD 18.0.0
+    table (normalization.nfd_of), or None when cp is already in NFD."""
+    return _normalization.nfd_of(cp)
 
 
 def _halfwidth_to_fullwidth(sl):
@@ -2032,8 +2031,10 @@ def apply_predef(op, cps, start, limit):
     elif op == "halfwidth_fullwidth":
         out = _halfwidth_to_fullwidth(sl)
     elif op in ("nfc", "nfd", "nfkc", "nfkd"):
-        s = "".join(chr(x) for x in sl)
-        out = [ord(x) for x in unicodedata.normalize(op.upper(), s)]
+        # The baked UCD 18.0.0 tables on every path (rhoella/rhoella#470):
+        # never the host unicodedata normalizer, whose Unicode version
+        # follows the Python runtime (3.10 is Unicode 13.0).
+        out = _normalization.normalize(op, sl)
     elif op in ("lower", "upper"):
         s = "".join(chr(x) for x in sl)
         out = [ord(x) for x in (s.lower() if op == "lower" else s.upper())]

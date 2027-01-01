@@ -939,6 +939,16 @@ def unit_conversion() -> dict:
     return _load_artifact("unit-conversion.json")
 
 
+def normalization() -> dict:
+    """The Unicode 18.0.0 normalization compatibility data (rhoella/rhoella#470,
+    rhoella-cldr 0.2.57): the baked normalization.json artifact — the
+    compatibility_decompositions (UCD UnicodeData.txt field-5 entries,
+    raw one-step "U+XXXX" → [targets]) and the composition_exclusions
+    (the 1,120 Full_Composition_Exclusion code points). The normalization
+    engine reads it for NFKC/NFKD and the composition exclusions."""
+    return _load_artifact("normalization.json")
+
+
 def unit_gender(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
     """The unit's grammatical gender (rhoella/rhoella#250)."""
     entry = _unit_entry(unit, locale, form)
