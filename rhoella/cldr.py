@@ -949,6 +949,79 @@ def normalization() -> dict:
     return _load_artifact("normalization.json")
 
 
+def casing() -> dict:
+    """The Unicode 18.0.0 case mapping data (rhoella/rhoella#495, #496;
+    rhoella-cldr 0.2.58): the baked casing.json artifact — the simple
+    upper/lower/title maps from UnicodeData.txt, the unconditional and
+    conditional (language-tagged) SpecialCasing.txt entries, and the
+    full (C+F) and Turkic (T) CaseFolding.txt maps. The case-mapping
+    engine reads it so every path cases text from the same pinned UCD
+    18.0.0 tables."""
+    return _load_artifact("casing.json")
+
+
+# --- the CLDR supplementary register (rhoella/rhoella#495, #498;
+# rhoella-cldr 0.2.58) -----------------------------------------------
+#
+# Six plain code lookups over the sealed supplement artifacts: the
+# canonical CLDR code (a script code like "Latn", a territory like
+# "DE", a calendar id like "gregorian", a language group like "gem")
+# or None — no ladder, no fallback.
+
+def _code(value) -> str:
+    return "" if value is None else str(value)
+
+
+def script_metadata(script) -> dict | None:
+    """The CLDR script metadata record for a script code (``Latn``):
+    rank, age, sample_char, id_usage, rtl, lb_letters, has_case,
+    shaping_req, ime, density, origin_country, likely_language."""
+    return _load_artifact("script-metadata.json")["scripts"].get(_code(script))
+
+
+def territory_info(territory) -> dict | None:
+    """The CLDR territory info record for a territory code (``DE``):
+    population, gdp, literacy_percent and the per-language records
+    (population_percent, official_status, writing_percent,
+    literacy_percent)."""
+    return _load_artifact("territory-info.json")["territories"].get(
+        _code(territory))
+
+
+def primary_zone(territory) -> str | None:
+    """The primary IANA time zone of a territory (``DE`` →
+    ``Europe/Berlin``) — only the territories CLDR names carry one;
+    None otherwise."""
+    return _load_artifact("primary-zones.json")["zones"].get(_code(territory))
+
+
+def calendar_data(calendar) -> dict | None:
+    """The CLDR calendar data record for a calendar id (``gregorian``):
+    calendar_system, inherit_eras and the eras array (code, start, end,
+    aliases)."""
+    return _load_artifact("calendar-data.json")["calendars"].get(
+        _code(calendar))
+
+
+def code_mappings(code) -> dict | None:
+    """The CLDR code mappings record for a territory or currency code
+    (``AD`` → {alpha3, numeric, fips10}, ``ALL`` → {numeric})."""
+    return _load_artifact("code-mappings.json")["mappings"].get(_code(code))
+
+
+def language_group(group) -> list | None:
+    """The member codes of a CLDR language group (``gem`` → the sorted
+    member languages and nested subgroup ids), or None."""
+    return _load_artifact("language-groups.json")["groups"].get(_code(group))
+
+
+def language_groups(language) -> list | None:
+    """The CLDR language groups a language code belongs to (``en`` →
+    ``["gmw"]``), or None for a code no group lists."""
+    return _load_artifact("language-groups.json")["by_language"].get(
+        _code(language))
+
+
 def unit_gender(unit: str, locale: str = "en-US", form: str = "long") -> str | None:
     """The unit's grammatical gender (rhoella/rhoella#250)."""
     entry = _unit_entry(unit, locale, form)

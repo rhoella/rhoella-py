@@ -2884,3 +2884,104 @@ def unit_quantity(unit) -> str | None:
     (rhoella/rhoella#445) — e.g. "kilometer" → "length",
     "mile-per-hour" → "speed" — or None for an unknown id."""
     return _unit_conversion.quantity(unit)
+
+
+# ---------------------------------------------------------------------------
+# Localization workflow toolkit, locale-aware case mapping and the CLDR
+# supplementary register (rhoella/rhoella#495, #496, #497, #498).
+# NOTE: importing the case_map submodule binds the package attribute
+# rhoella.case_map to the module, so the public function of the same
+# name is defined after the import.
+# ---------------------------------------------------------------------------
+from . import case_map as _case_map  # noqa: E402
+from . import catalog as _catalog  # noqa: E402
+
+
+def case_map(text, locale=None, kind="upper") -> str:
+    """The locale-aware Unicode 18.0.0 case mapping of text
+    (rhoella/rhoella#496): ``kind`` is ``upper``, ``lower``, ``title``
+    or ``fold`` (an unknown kind raises ValueError). ``locale`` is
+    optional: its language subtag selects the language-specific
+    SpecialCasing entries (``tr``, ``az``, ``lt``); None or any other
+    locale uses the root mappings. The sealed Unicode 18.0.0 tables
+    (casing.json, unicode-properties.json) are the data — the host
+    casing functions are never consulted."""
+    return _case_map.case_map(text, locale, kind)
+
+
+def qa_catalog(source_text, target_text, source_locale=None,
+               target_locale=None) -> list:
+    """Compare an FTL translation catalog with its source
+    (rhoella/rhoella#497): returns the deterministic list of finding
+    dicts (``code``, ``entry``, ``attribute``, ``detail``, ``side``)
+    covering parser diagnostics, missing/extra messages, attributes,
+    variables and terms, missing plural arms of the target locale's
+    CLDR categories and untranslated (identical-to-source) parts."""
+    return _catalog.qa_catalog(source_text, target_text,
+                               source_locale=source_locale,
+                               target_locale=target_locale)
+
+
+def diff_catalog(old_text, new_text) -> list:
+    """The deterministic changes between two FTL catalog versions
+    (rhoella/rhoella#497): added, removed and changed entries — value,
+    attributes, variables, terms and plural arms — as dicts with
+    ``code``, ``entry``, ``attribute``, ``detail``."""
+    return _catalog.diff_catalog(old_text, new_text)
+
+
+def pseudo_localize(text) -> str:
+    """Pseudo-localize a text string (rhoella/rhoella#497): the 52
+    ASCII letters map to their accented counterparts; everything else
+    (digits, punctuation, non-ASCII text) is unchanged."""
+    return _catalog.pseudo_localize(text)
+
+
+def script_metadata(script) -> dict | None:
+    """The CLDR script metadata record for a script code (``Latn``,
+    ``Arab``) — rank, age, sample_char, id_usage, rtl, has_case,
+    shaping_req, … — or None for an unknown code
+    (rhoella/rhoella#498; rhoella-cldr 0.2.58)."""
+    return Cldr.script_metadata(script)
+
+
+def territory_info(territory) -> dict | None:
+    """The CLDR territory info record for a territory code (``DE``):
+    population, gdp, literacy_percent and the per-language records — or
+    None (rhoella/rhoella#498)."""
+    return Cldr.territory_info(territory)
+
+
+def primary_zone(territory) -> str | None:
+    """The primary IANA time zone of a territory (``DE`` →
+    ``Europe/Berlin``) — only the territories CLDR names carry one;
+    None otherwise (rhoella/rhoella#498)."""
+    return Cldr.primary_zone(territory)
+
+
+def calendar_data(calendar) -> dict | None:
+    """The CLDR calendar data record for a calendar id (``gregorian``):
+    calendar_system, inherit_eras and the eras array — or None
+    (rhoella/rhoella#498)."""
+    return Cldr.calendar_data(calendar)
+
+
+def code_mappings(code) -> dict | None:
+    """The CLDR code mappings record for a territory or currency code
+    (``AD`` → {alpha3, numeric, fips10}, ``ALL`` → {numeric}) — or None
+    (rhoella/rhoella#498)."""
+    return Cldr.code_mappings(code)
+
+
+def language_group(group) -> list | None:
+    """The member codes of a CLDR language group (``gem`` → the sorted
+    member languages and nested subgroup ids), or None for an unknown
+    group (rhoella/rhoella#498)."""
+    return Cldr.language_group(group)
+
+
+def language_groups(language) -> list | None:
+    """The CLDR language groups a language code belongs to (``en`` →
+    ``["gmw"]``), or None for a code no group lists
+    (rhoella/rhoella#498)."""
+    return Cldr.language_groups(language)
