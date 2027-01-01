@@ -186,7 +186,10 @@ it in one of three ways (checked in this order):
 Without data the locale functions raise the named `CldrError` — loud,
 never silently wrong; the core Fluent functions are unaffected. Every
 load verifies the artifact seals; a corrupted copy fails loudly with a
-checksum mismatch instead of serving wrong locale data. Rule syntax
+checksum mismatch instead of serving wrong locale data. The test
+fixtures are pinned to rhoella-cldr 0.2.57 (1,325 artifacts; the 0.2.57
+delta is `normalization.json`, the UCD 18.0.0 compatibility-decomposition
+and composition-exclusion data). Rule syntax
 beyond the RBNF evaluator's documented spellout subset raises
 `UnsupportedRuleError` rather than approximated output.
 
