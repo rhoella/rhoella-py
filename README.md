@@ -172,6 +172,23 @@ and `fixtures/unit-conversion-oracle.json` (600 cases, 11 errors —
 base `Error`); a mixed source/target or a malformed value raises
 `ValueError`.
 
+The four Unicode normalization operations (`NFC`, `NFD`, `NFKC`,
+`NFKD` — through `transliterate(text, "NFKC")` and the rule filters
+`::NFC;` etc.) evaluate the baked **UCD 18.0.0** tables on every path,
+never the host `unicodedata` (whose Unicode version follows the Python
+interpreter — 3.10 is Unicode 13.0): the canonical decomposition and
+combining-class tables are the generated `rhoella/normalization_data.py`
+(2,081 decompositions, 1,002 nonzero classes; from the reference's
+`collation_nfd.rb` by `tools/gen_normalization_data.rb`) and the
+compatibility decompositions (3,901) and `Full_Composition_Exclusion`
+set (1,120) come from the sealed `normalization.json` artifact. `NFD`
+needs only the baked code constants; `NFC`, `NFKC` and `NFKD` read
+`normalization.json` and raise the loud `CldrError` without the
+package. The oracle is `fixtures/normalization-oracle.json` (1,259
+cases × 4 forms, sha256 `28d98401…` — `test_normalization.py`); the
+parsed tables are memoized in `Context.normalization` and cleared with
+the data source.
+
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach
 it in one of three ways (checked in this order):
