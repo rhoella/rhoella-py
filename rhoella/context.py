@@ -42,6 +42,13 @@ class Context:
     # sealed normalization.json artifact (rhoella-cldr 0.2.57).
     normalization: dict[str, Any] = {}
 
+    # The case-mapping lookup tables (rhoella/rhoella#495, #496): the
+    # parsed integer-keyed simple/special/fold maps and Unicode property
+    # ranges compiled from the sealed casing.json and
+    # unicode-properties.json artifacts (rhoella-cldr 0.2.58). Cleared
+    # with the data it was compiled from.
+    case_map: dict[str, Any] = {}
+
     @classmethod
     def reset(cls) -> None:
         """Drop every compiled value: the data it was compiled from is
@@ -51,3 +58,4 @@ class Context:
         cls.transforms.clear()
         cls.unit_conversion.clear()
         cls.normalization.clear()
+        cls.case_map.clear()

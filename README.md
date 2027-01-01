@@ -21,7 +21,7 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the package-fed plural rules, the NUMBER/DATETIME/SPELLOUT/
 ORDINAL/LIST default registry and the engine API:
 
-    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, grapheme_boundaries, word_boundaries, sentence_boundaries, line_break_opportunities, segment, transforms, transform_lookup, transliterate, convert_unit, convert_unit_to_parts, convert_unit_to_preferred, unit_quantity, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date
+    from rhoella import spellout, ordinal, list, plural_category, plural_range, week_data, measurement_data, currency_fraction, calendar_preference, time_data, day_period, unit_preference, parent_locale, collation_parent, maximize_locale, minimize_locale, canonical_locale, numbering_system, numbering_systems, default_numbering_system, other_numbering_systems, territory_containment, territory_contains, territory_containers, windows_zone, windows_zones, windows_zone_name, subdivision_contains, subdivision_container, subdivision_containment, character_fallback, character_fallbacks, language_matching, language_match_distance, grammatical_data, grammatical_features, grammatical_derivations, person_list_gender, emoji_annotation, emoji_annotations, bcp47_keywords, bcp47_keyword, subdivision_alias, zone_alias, person_names, person_name_order, person_name_pattern, locale_keywords, segmentations, sentence_suppressions, grapheme_boundaries, word_boundaries, sentence_boundaries, line_break_opportunities, segment, transforms, transform_lookup, transliterate, convert_unit, convert_unit_to_parts, convert_unit_to_preferred, unit_quantity, unit_gender, unit_grammatical_pattern, emoji_derived_annotation, emoji_derived_annotations, calendar_symbols, unit_name, rbnf_rulesets, currency_name, date_pattern, relative_date, case_map, qa_catalog, diff_catalog, pseudo_localize, script_metadata, territory_info, primary_zone, calendar_data, code_mappings, language_group, language_groups
 
     spellout(42, "ja")                  # 四十二
     ordinal(1)                          # first
@@ -189,6 +189,54 @@ cases × 4 forms, sha256 `28d98401…` — `test_normalization.py`); the
 parsed tables are memoized in `Context.normalization` and cleared with
 the data source.
 
+Locale-aware case mapping (`case_map(text, locale, kind)` —
+`upper`, `lower`, `title` or `fold`; an unknown kind raises
+`ValueError`) evaluates the baked **Unicode 18.0.0** tables on every
+path, never the host `str.upper()`/`str.lower()`: the sealed
+`casing.json` artifact (simple mappings 1,525/1,508/1,529, the 120
+SpecialCasing entries including the conditional rules — Final_Sigma,
+After_Soft_Dotted, More_Above, Before_Dot, After_I, Not_Before_Dot —
+and the full 1,606-entry case folding plus the 2 Turkic entries) and the
+sealed `unicode-properties.json` properties (Cased, Case_Ignorable,
+Soft_Dotted, combining classes). The locale's language subtag selects
+the `tr`/`az`/`lt` SpecialCasing entries; titlecasing runs word by word
+over the engine's UAX #29 word boundaries. The oracle is
+`fixtures/case-oracle.json` (8,737 cases, sha256 `d70f7c33…` —
+`test_case_map.py`); the parsed tables are memoized in
+`Context.case_map` and cleared with the data source (`Cldr.casing()`
+exposes the raw artifact).
+
+The localization workflow toolkit (`qa_catalog`, `diff_catalog`,
+`pseudo_localize`): `qa_catalog(source, target, source_locale,
+target_locale)` compares an FTL translation catalog with its source
+and returns the deterministic findings — `parse-error`,
+`missing-message`, `extra-message`, `missing-attribute`,
+`extra-attribute`, `missing-variable`, `extra-variable`,
+`missing-term`, `extra-term`, `missing-plural-arm` (against the target
+locale's CLDR plural categories) and `identical-to-source`;
+`diff_catalog(old, new)` returns `added`, `removed`, `changed-value`,
+`changed-attribute`, `added-attribute`, `removed-attribute`,
+`variable-added`/`removed`, `term-added`/`removed`,
+`arm-added`/`removed`; `pseudo_localize(text)` maps the 52 ASCII
+letters to accented counterparts. The oracle is
+`fixtures/catalog-workflow-oracle.json` (14 qa + 6 diff + 5 pseudo —
+`test_catalog_workflow.py`).
+
+The CLDR supplementary register (rhoella-cldr 0.2.58): plain
+case-sensitive code lookups — no ladder, no fallback, `None` for an
+unknown code — over the six sealed CLDR 49.1 supplement artifacts:
+`script_metadata(script)` (184 scripts: rank, age, sample_char,
+id_usage, rtl, has_case, shaping_req, …), `territory_info(territory)`
+(258 territories: population, gdp, literacy_percent, per-language
+records), `primary_zone(territory)` (11 territories → primary IANA
+zone), `calendar_data(calendar)` (18 calendars: calendar_system,
+inherit_eras, eras), `code_mappings(code)` (492 territory and currency
+codes: alpha3, numeric, fips10), and `language_group(group)` /
+`language_groups(language)` (116 groups and the reverse index). The
+oracle is `fixtures/supplementary-register-oracle.json` (1,496 cases —
+`test_supplementary_register.py`); the same lookups are on
+`rhoella.cldr` (`Cldr.script_metadata`, `Cldr.territory_info`, …).
+
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach
 it in one of three ways (checked in this order):
@@ -204,9 +252,10 @@ Without data the locale functions raise the named `CldrError` — loud,
 never silently wrong; the core Fluent functions are unaffected. Every
 load verifies the artifact seals; a corrupted copy fails loudly with a
 checksum mismatch instead of serving wrong locale data. The test
-fixtures are pinned to rhoella-cldr 0.2.57 (1,325 artifacts; the 0.2.57
-delta is `normalization.json`, the UCD 18.0.0 compatibility-decomposition
-and composition-exclusion data). Rule syntax
+fixtures are pinned to rhoella-cldr 0.2.58 (1,332 artifacts; the 0.2.58
+delta adds `casing.json` and the six supplementary-register artifacts
+`script-metadata.json`, `territory-info.json`, `primary-zones.json`,
+`calendar-data.json`, `code-mappings.json`, `language-groups.json`). Rule syntax
 beyond the RBNF evaluator's documented spellout subset raises
 `UnsupportedRuleError` rather than approximated output.
 

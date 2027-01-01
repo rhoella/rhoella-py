@@ -39,6 +39,9 @@ jobs:
       - run: python3 test_segmentation.py
       - run: python3 test_transforms.py
       - run: python3 test_normalization.py
+      - run: python3 test_case_map.py
+      - run: python3 test_catalog_workflow.py
+      - run: python3 test_supplementary_register.py
       - run: python3 test_unit_conversion.py
       - run: python3 test_api.py
       - run: python3 test_cldr.py
@@ -137,6 +140,9 @@ jobs:
       - run: python3 test_segmentation.py
       - run: python3 test_transforms.py
       - run: python3 test_normalization.py
+      - run: python3 test_case_map.py
+      - run: python3 test_catalog_workflow.py
+      - run: python3 test_supplementary_register.py
       - run: python3 test_unit_conversion.py
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - run: python3 -m pip install maturin
